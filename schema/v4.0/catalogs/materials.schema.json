@@ -1,0 +1,162 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://din18599-ifc.de/schema/v4.0/catalogs/materials",
+  "title": "Entry-Schema: materials",
+  "description": "Ein Eintrag des Material-Katalogs (catalog/materials.json, Liste 'materials', Schluessel 'id'). Der Katalog steht noch im Altformat (id/category/norm_ref statt envelope code/norm_cell) und wurde noch nicht auf das v4.0-Envelope migriert; dieses Schema beschreibt den Eintrag WIE ER IST. Die Bemessungswerte (lambda, rho, c, mu, wlg, r_value, u_value, g_value) sind hier null-Platzhalter und liegen im privaten Werte-Overlay catalog/values/materials.values.json (DIN/Beuth-Urheberrecht). Die Klassifikationsfelder family/density_class/mortar_type/lambda_class (ADR-032) sind gemeinfreie Struktur und stehen oeffentlich hier.",
+  "type": "object",
+  "required": [
+    "id",
+    "name_de",
+    "name_en",
+    "category",
+    "norm_ref"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^MAT_[A-Z0-9_]+$",
+      "description": "Eindeutig innerhalb des Katalogs. Ziel der material_ref-Felder im Sidecar und Merge-Key ins Werte-Overlay."
+    },
+    "name_de": {
+      "type": "string"
+    },
+    "name_en": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "concrete",
+        "masonry",
+        "insulation",
+        "wood",
+        "interior",
+        "exterior",
+        "floor",
+        "sealing",
+        "glazing",
+        "air",
+        "ground"
+      ],
+      "description": "Grobe Katalog-Sektion (deckungsgleich mit categories[] im Katalog). Wird in der DWEapp auf material_class abgebildet; family verfeinert INNERHALB der category."
+    },
+
+    "family": {
+      "type": "string",
+      "description": "ADR-032: Picker-Leaf-Gruppe innerhalb der category (z. B. 'Porenbeton', 'Kalksandstein', 'EPS'). Verfeinerung, NICHT Ersatz der category. Wird an der SSoT gesetzt, nicht in der DWEapp aus dem Namen geparst. Bei category 'air' nicht gesetzt (Luftschicht ist kein Material)."
+    },
+    "density_class": {
+      "type": "string",
+      "description": "ADR-032: Rohdichteklassen-Label fuer Mauerwerk/Beton (z. B. 'RDK 0,50'). Label, nicht der physikalische rho-Wert (der bleibt im Overlay). Optional, nur wo die Rohdichteklasse zur Variante gehoert."
+    },
+    "mortar_type": {
+      "type": "string",
+      "enum": [
+        "NM",
+        "LM21",
+        "LM36",
+        "DM"
+      ],
+      "description": "ADR-032: Moertelart, NUR Mauerwerk. NM = Normalmoertel, LM21/LM36 = Leichtmoertel, DM = Duennbettmoertel. Auf moertelagnostischen Bestands-Eintraegen nicht gesetzt; die Moertel-Varianten kommen mit dem vollen Norm-Katalog."
+    },
+    "lambda_class": {
+      "type": "string",
+      "description": "ADR-032: WLG-Stufe der Daemmung (z. B. 'WLG 035'). Label-Form der bestehenden wlg-Groesse; optional, nur wo aus der Familie ableitbar."
+    },
+
+    "lambda": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Waermeleitfaehigkeit lambda [W/(m*K)]. null = Wert im privaten Werte-Overlay."
+    },
+    "rho": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Rohdichte rho [kg/m3]. null = Wert im privaten Werte-Overlay."
+    },
+    "c": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Spez. Waermekapazitaet c [J/(kg*K)]. null = Wert im privaten Werte-Overlay."
+    },
+    "mu": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Wasserdampf-Diffusionswiderstandszahl mu [-]. null = Wert im privaten Werte-Overlay."
+    },
+    "wlg": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ],
+      "description": "Waermeleitgruppe (numerischer Platzhalter, aufgeloest im Overlay). Fuer das oeffentliche Label siehe lambda_class."
+    },
+    "r_value": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Waermedurchlasswiderstand R [(m2*K)/W], nur Luftschichten. null = Wert im privaten Werte-Overlay."
+    },
+    "u_value": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Waermedurchgangskoeffizient U [W/(m2*K)], nur Verglasung. null = Wert im privaten Werte-Overlay."
+    },
+    "g_value": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Gesamtenergiedurchlassgrad g [-], nur Verglasung. null = Wert im privaten Werte-Overlay."
+    },
+    "norm_ref": {
+      "type": "string",
+      "description": "Normherkunft, z. B. 'DIN_4108-4_TAB_3'. App-interne Konvention, nicht zwingend die Beuth-Tabellennummer."
+    },
+    "unit_lambda": {
+      "type": "string"
+    },
+    "unit_rho": {
+      "type": "string"
+    },
+    "unit_c": {
+      "type": "string"
+    },
+    "application": {
+      "type": "string",
+      "description": "Einsatz-Hinweis, z. B. 'ground_contact'."
+    },
+    "sustainable": {
+      "type": "boolean",
+      "description": "Nachwachsender/oekologischer Daemmstoff (Anzeige-Flag)."
+    },
+    "high_performance": {
+      "type": "boolean",
+      "description": "Hochleistungsdaemmstoff (Aerogel, VIP)."
+    },
+    "note": {
+      "type": "string"
+    }
+  }
+}
