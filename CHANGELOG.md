@@ -9,6 +9,22 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased] - Schema v4.0 (.dwe-Container)
 
+### Added
+
+- **ADR-032 Material-Varianten-Klassifikation (23.07.2026)** — der Material-Katalog
+  bekommt vier additive, optionale Klassifikationsfelder: `family` (Picker-Leaf
+  innerhalb der `category`, z. B. „Porenbeton"), `density_class` (Rohdichteklassen-
+  Label, z. B. „RDK 0,50"), `mortar_type` (Enum `NM|LM21|LM36|DM`, nur Mauerwerk) und
+  `lambda_class` (WLG-Stufe, z. B. „WLG 035"). Es sind gemeinfreie Struktur/Labels,
+  keine geschützten Normwerte. Neu: Entry-Schema `schema/v4.0/catalogs/materials.schema.json`
+  (materials war der einzige Katalog ohne eigenes Schema). `catalog/materials.json`
+  auf 1.1.0 angehoben; alle 48 Materialien mit `family` getaggt, 2 Luftschichten
+  bleiben ungetaggt (kein Material laut ADR-032). `density_class`/`lambda_class` nur
+  wo aus dem Namen ableitbar (2 bzw. 9 Einträge), nie aus den Overlay-Werten;
+  `mortar_type` auf dem mörtelagnostischen Bestand bewusst leer (Varianten-Matrix ist
+  Content-Arbeit `energiekatalog`). λ/µ/ρ/c bleiben unberührt im privaten Overlay.
+  Rückwärtskompatibel: bestehende Sidecars/Seeds brechen nicht.
+
 ### Fixed
 
 - **`output.base` als `required` markiert (23.07.2026)** — die `output`-Definition
