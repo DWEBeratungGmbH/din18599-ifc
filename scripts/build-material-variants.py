@@ -122,11 +122,41 @@ def num(cell: str):
 
 def mu_lower(cell: str):
     """Unterer Wert des mu-Bereichs 'trocken/feucht'. '5/10'->5  '2000/20 000'->2000.
-    Leere/Buchstaben-Zellen -> None (dann uebernimmt vMerge-Erbe / Fallback)."""
+    Leere/Buchstaben-Zellen -> None (dann uebernimmt vMerge-Erbe / Fallback).
+    Historisch (Erst-Seed) als mu genutzt — seit dem mu_wet-Nachtrag NUR noch fuer
+    den Praesenz-Test (mu vorhanden?); die eigentliche Zuordnung macht mu_pair()."""
     if not cell:
         return None
     first = cell.replace("\xa0", " ").split("/")[0]
     return num(first)
+
+
+def mu_pair(cell: str):
+    """Doppelgrenze aus einer mu-Zelle -> (mu_trocken, mu_feucht).
+
+    Konvention (belegt): DIN 4108-4:2020 Tab. 1 Fussnote c bzw. Tab. 2 Fussnote f
+    ("jeweils der fuer die Baukonstruktion unguenstigere Wert"; Anwendung siehe
+    DIN 4108-3). Die Zahlenpaare stammen aus DIN EN ISO 10456 (dry-cup/wet-cup,
+    Abschnitt 8.3): "Mit zunehmender Feuchte sinkt der scheinbare Wasserdampf-
+    diffusions-Durchlasswiderstand" -> mu_trocken (dry-cup, RH < 50 %) ist STETS
+    >= mu_feucht (wet-cup, RH >= 50 %). Daher physikbasiert und schreibreihenfolge-
+    robust: mu = max, mu_wet = min.
+
+      '5/10'        -> (10, 5)        # DIN 4108-4 schreibt feucht/trocken (aufsteigend)
+      '2000/20 000' -> (20000, 2000)  # Nackte Bitumenbahn 7.3.2 (dampfsperrend)
+      '1' / '5'     -> (Wert, None)   # Einzelwert: kein feuchter Bereich
+
+    Rueckgabe (None, None) wenn keine Zahl in der Zelle steht (vMerge-Erbe / skip).
+    """
+    if not cell:
+        return None, None
+    parts = [num(p) for p in cell.replace("\xa0", " ").split("/")]
+    parts = [p for p in parts if p is not None]
+    if not parts:
+        return None, None
+    if len(parts) == 1:
+        return parts[0], None
+    return max(parts), min(parts)
 
 
 def rdk_label(rho: float) -> str:
@@ -175,7 +205,8 @@ def load_iso(verbose=False):
             "rho": num(r[2]),
             "lambda": num(r[3]),
             "c": num(r[4]),
-            "mu": num(r[5]),  # trocken
+            "mu": num(r[5]),      # Spalte "trocken" (dry-cup) — ISO 10456 Tab. 3
+            "mu_wet": num(r[6]),  # Spalte "feucht" (wet-cup)
         })
     if verbose:
         print(f"[iso] Tab.3 geladen: {len(rows)} Zeilen")
@@ -234,6 +265,19 @@ def load_iso_tab4():
 UNITS = {"unit_lambda": "W/(m·K)", "unit_rho": "kg/m³", "unit_c": "J/(kg·K)"}
 
 
+def _val(lam, mu_dry, mu_wet, rho, c, *, wlg=None):
+    """Overlay-Wert-Dict. mu = trockener Bereich (Pflicht, non-null). mu_wet =
+    feuchter Bereich, NUR wenn die Norm eine echte Doppelgrenze fuehrt (sonst
+    weggelassen -> DWEapp-Engine faellt auf mu zurueck). mu_wet wird auch
+    weggelassen, wenn dry == wet (ISO: gleiche Spaltenwerte = effektiv Einzelwert)."""
+    v = {"lambda": lam, "mu": mu_dry, "rho": rho, "c": c}
+    if mu_wet is not None and mu_dry is not None and mu_wet != mu_dry:
+        v["mu_wet"] = mu_wet
+    if wlg is not None:
+        v["wlg"] = wlg
+    return v
+
+
 def entry(eid, de, en, category, family, norm_ref, *,
           density_class=None, mortar_type=None, lambda_class=None,
           sustainable=None, high_performance=None):
@@ -250,7 +294,7 @@ def entry(eid, de, en, category, family, norm_ref, *,
         e["mortar_type"] = mortar_type
     if lambda_class:
         e["lambda_class"] = lambda_class
-    e.update({"lambda": None, "rho": None, "c": None, "mu": None})
+    e.update({"lambda": None, "rho": None, "c": None, "mu": None, "mu_wet": None})
     e.update(UNITS)
     e["norm_ref"] = norm_ref
     if lambda_class:
@@ -377,8 +421,8 @@ def parse_section4(iso_rows, verbose=False):
         if z and re.match(r"^[0-9]", z) and z not in SECTION4 and not z.startswith(cur_id):
             if not z.startswith("4"):
                 break
-        mu = mu_lower(row[7])
-        if mu is None:  # vMerge sollte greifen; sonst konservativ ueberspringen
+        mu_dry, mu_wet = mu_pair(row[7])
+        if mu_dry is None:  # vMerge sollte greifen; sonst konservativ ueberspringen
             continue
 
         # Dichte-Filter fuer 4.4.x
@@ -401,19 +445,20 @@ def parse_section4(iso_rows, verbose=False):
                 if mt == "LM36":
                     continue
                 seen_mortar.add(mt)
-                _emit_masonry(entries, values, cur, cur_id, rho, lam, mu, c_min, mt)
+                _emit_masonry(entries, values, cur, cur_id, rho, lam,
+                              mu_dry, mu_wet, c_min, mt)
         else:
             lam = num(row[4]) or num(row[5]) or num(row[6])
             if lam is None:
                 continue
-            _emit_masonry(entries, values, cur, cur_id, rho, lam, mu, c_min,
-                          cur["default_mortar"])
+            _emit_masonry(entries, values, cur, cur_id, rho, lam,
+                          mu_dry, mu_wet, c_min, cur["default_mortar"])
         if verbose:
-            print(f"  [{cur_id}] rho={rho} mu={mu} -> ok")
+            print(f"  [{cur_id}] rho={rho} mu={mu_dry}/{mu_wet} -> ok")
     return entries, values
 
 
-def _emit_masonry(entries, values, cur, sec_id, rho, lam, mu, c, mortar):
+def _emit_masonry(entries, values, cur, sec_id, rho, lam, mu_dry, mu_wet, c, mortar):
     dcl = rdk_label(rho)
     mt_suffix = f"_{mortar}" if mortar else ""
     eid = f"{cur['prefix']}_{rho_tag(rho)}{mt_suffix}"
@@ -424,7 +469,7 @@ def _emit_masonry(entries, values, cur, sec_id, rho, lam, mu, c, mortar):
     entries.append(entry(
         eid, de, en, "masonry", cur["fam"], "DIN_4108-4_TAB_3",
         density_class=dcl, mortar_type=mortar))
-    values[eid] = {"lambda": lam, "mu": mu, "rho": rho, "c": c}
+    values[eid] = _val(lam, mu_dry, mu_wet, rho, c)
 
 
 # ----------------------------------------------------------------------------
@@ -470,8 +515,8 @@ def parse_concrete(iso_rows):
         if rho is None:
             continue
         lam = num(row[4]) or num(row[5]) or num(row[6])
-        mu = mu_lower(row[7])
-        if lam is None or mu is None:
+        mu_dry, mu_wet = mu_pair(row[7])
+        if lam is None or mu_dry is None:
             continue
         if rho in cur.get("skip_rho", set()):
             continue
@@ -481,7 +526,7 @@ def parse_concrete(iso_rows):
         en = f"{cur['en']} {dcl}"
         entries.append(entry(eid, de, en, cur["cat"], cur["fam"], cur["ref"],
                              density_class=dcl))
-        values[eid] = {"lambda": lam, "mu": mu, "rho": rho, "c": c_min}
+        values[eid] = _val(lam, mu_dry, mu_wet, rho, c_min)
     return entries, values
 
 
@@ -552,18 +597,20 @@ def parse_simple(iso_rows):
             rho = num(row[3])
             lam_col = cfg.get("lam_col")
             lam = num(row[lam_col]) if lam_col else (num(row[4]) or num(row[5]) or num(row[6]))
-            mu = mu_lower(row[7])
+            mu_dry, mu_wet = mu_pair(row[7])
             if lam is None or rho is None:
                 continue
             if cfg.get("mu_override") == "asphalt":
-                # ISO 10456 Tab. 3 'Asphalt' -> mu = 50000 (praktisch dampfdicht)
-                mu = next((r["mu"] for r in iso_rows
-                           if r["name"] == "Asphalt" and r["mu"]), None)
-            if mu is None:
+                # ISO 10456 Tab. 3 'Asphalt' -> mu = 50000 (praktisch dampfdicht,
+                # dry==wet -> Einzelwert, kein mu_wet)
+                mu_dry = next((r["mu"] for r in iso_rows
+                               if r["name"] == "Asphalt" and r["mu"]), None)
+                mu_wet = None
+            if mu_dry is None:
                 continue  # ohne belegten mu-Wert kein Eintrag (nicht raten)
             entries.append(entry(cfg["eid"], cfg["de"], cfg["en"], cfg["cat"],
                                  cfg["fam"], cfg["ref"]))
-            values[cfg["eid"]] = {"lambda": lam, "mu": mu, "rho": rho, "c": c_min}
+            values[cfg["eid"]] = _val(lam, mu_dry, mu_wet, rho, c_min)
 
     # 2) rho-Serien
     cur = None
@@ -583,8 +630,8 @@ def parse_simple(iso_rows):
         if rho is None:
             continue
         lam = num(row[4]) or num(row[5]) or num(row[6])
-        mu = mu_lower(row[7])
-        if lam is None or mu is None:
+        mu_dry, mu_wet = mu_pair(row[7])
+        if lam is None or mu_dry is None:
             continue
         cc = c_gyp if cur.get("c") == "gypsum" else c_min
         eid = f"{cur['prefix']}_{rho_tag(rho)}"
@@ -593,7 +640,7 @@ def parse_simple(iso_rows):
         en = f"{cur['en']} {rdk_label(rho)}"
         entries.append(entry(eid, de, en, cur["cat"], cur["fam"], cur["ref"],
                              density_class=dcl))
-        values[eid] = {"lambda": lam, "mu": mu, "rho": rho, "c": cc}
+        values[eid] = _val(lam, mu_dry, mu_wet, rho, cc)
     return entries, values
 
 
@@ -636,15 +683,17 @@ def parse_iso_materials(iso_rows):
     def add(eid, de, en, cat, fam, r, *, dcl=None, sustain=None):
         entries.append(entry(eid, de, en, cat, fam, "DIN_EN_ISO_10456_TAB_3",
                              density_class=dcl, sustainable=sustain))
+        # ISO 10456: mu = Spalte trocken (dry-cup, bereits der hoehere Wert),
+        # mu_wet = Spalte feucht. _val laesst mu_wet weg, wenn dry == wet.
         mu = r["mu"] if r["mu"] is not None else MU_METAL
-        values[eid] = {"lambda": r["lambda"], "mu": mu, "rho": r["rho"], "c": r["c"]}
+        values[eid] = _val(r["lambda"], mu, r.get("mu_wet"), r["rho"], r["c"])
 
     for r in iso_rows:
         nm = r["name"]
-        # Metalle
+        # Metalle: praktisch dampfdicht, kein Feuchtebereich (mu_wet weggelassen)
         for key, (eid, de, en) in METALS.items():
             if nm.startswith(key) and r["lambda"] and r["rho"]:
-                v = {"lambda": r["lambda"], "mu": MU_METAL, "rho": r["rho"], "c": r["c"]}
+                v = _val(r["lambda"], MU_METAL, None, r["rho"], r["c"])
                 entries.append(entry(eid, de, en, "sealing", "Metall",
                                      "DIN_EN_ISO_10456_TAB_3"))
                 values[eid] = v
@@ -699,11 +748,15 @@ def _tab2_ranges():
     """Bemessungswert-lambda-Bereich + mu je Daemmstofftyp aus Tab. 2."""
     matrix = resolve(_load_tables(DOCX_4108)[1])  # TBL#2
     ranges = {}
-    cur_key, lo, hi, mu = None, None, None, None
+    cur_key, lo, hi, mu_dry, mu_wet = None, None, None, None, None
     typ_map = {
         "5.1": "Mineralwolle", "5.2": "Expandierter Polystyrol",
         "5.3": "Extrudierter Polystyrol", "5.4": "Polyurethan",
         "5.5": "Phenolharz", "5.6": "Schaumglas",
+        # Nachtrag mu_wet: Holzfaser (WF, Z. 5.10 = 3/5) fehlte -> mu fiel auf den
+        # Default 1 zurueck (Bug). Aufgenommen, damit MAT_WOOD_FIBER_* die Norm-
+        # Doppelgrenze 3/5 tragen (konsistent mit dem Bestand MAT_WOOD_FIBER_040).
+        "5.10": "Holzfaser",
     }
     for row in matrix:
         if len(row) < 5:
@@ -711,17 +764,17 @@ def _tab2_ranges():
         z = row[0].strip()
         if z in typ_map:
             if cur_key:
-                ranges[cur_key] = (lo, hi, mu)
+                ranges[cur_key] = (lo, hi, mu_dry, mu_wet)
             cur_key = typ_map[z]
             lo, hi = None, None
-            mu = mu_lower(row[4])
+            mu_dry, mu_wet = mu_pair(row[4])
         if cur_key:
             bw = num(row[3])  # Bemessungswert-Spalte
             if bw is not None:
                 lo = bw if lo is None else min(lo, bw)
                 hi = bw if hi is None else max(hi, bw)
     if cur_key:
-        ranges[cur_key] = (lo, hi, mu)
+        ranges[cur_key] = (lo, hi, mu_dry, mu_wet)
     return ranges
 
 
@@ -738,10 +791,10 @@ def parse_insulation(iso_rows):
     entries, values = [], {}
     for base, de, en, fam, wlgs, iso_pre, rho_repr, sustain in INSULATION:
         c = iso_c(iso_pre)
-        mu_typ = None
-        for k, (lo, hi, mu) in ranges.items():
+        mu_typ_dry = mu_typ_wet = None
+        for k, (lo, hi, md, mw) in ranges.items():
             if iso_pre.startswith(k) or k.startswith(iso_pre.split()[0]):
-                mu_typ = mu
+                mu_typ_dry, mu_typ_wet = md, mw
                 rng = (lo, hi)
                 break
         else:
@@ -754,9 +807,11 @@ def parse_insulation(iso_rows):
             entries.append(entry(eid, f"{de} {lcl}", f"{en} {lcl}", "insulation",
                                  fam, "DIN_4108-4_TAB_4", lambda_class=lcl,
                                  sustainable=sustain))
-            mu_val = mu_typ if mu_typ is not None else 1
-            values[eid] = {"lambda": lam, "mu": mu_val, "rho": rho_repr, "c": c,
-                           "wlg": f"{wlg:03d}"}
+            # Mineralwolle (Tab. 2 Z. 5.1) = Einzelwert mu=1 (kein feuchter Bereich);
+            # EPS/XPS/PUR/Phenolharz tragen eine Doppelgrenze.
+            mu_dry = mu_typ_dry if mu_typ_dry is not None else 1
+            values[eid] = _val(lam, mu_dry, mu_typ_wet, rho_repr, c,
+                               wlg=f"{wlg:03d}")
     return entries, values
 
 

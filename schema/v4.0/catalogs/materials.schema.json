@@ -95,7 +95,15 @@
         "null"
       ],
       "minimum": 0,
-      "description": "Wasserdampf-Diffusionswiderstandszahl mu [-]. null = Wert im privaten Werte-Overlay."
+      "description": "Wasserdampf-Diffusionswiderstandszahl mu [-], trockener Bereich (dry-cup, DIN EN ISO 10456 Abschnitt 8.3). null = Wert im privaten Werte-Overlay."
+    },
+    "mu_wet": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Zweite mu-Grenze [-], feuchter Bereich (wet-cup, RH >= 50 %, DIN EN ISO 10456 Abschnitt 8.3 / DIN 4108-4:2020 Tab. 1 Fussnote c). Optional: nur wo die Norm eine Doppelgrenze 'feucht/trocken' fuehrt; sonst null/weggelassen (DWEapp-Engine faellt auf mu zurueck). Stets <= mu. null = Wert im privaten Werte-Overlay."
     },
     "wlg": {
       "type": [

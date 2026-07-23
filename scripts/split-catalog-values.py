@@ -78,10 +78,11 @@ FELDER = {
         "datei": "catalog/materials.json",
         "liste": "materials",
         "schluessel": "id",
-        "entries": ["lambda", "mu", "rho", "c", "wlg",
+        "entries": ["lambda", "mu", "mu_wet", "rho", "c", "wlg",
                     "r_value", "u_value", "g_value"],
         "extra": [],
-        "grund": "Bemessungswerte aus DIN 4108-4 Tabelle 1 ff.",
+        "grund": "Bemessungswerte aus DIN 4108-4 Tabelle 1 ff. (mu/mu_wet = "
+                 "trockener/feuchter Bereich, DIN EN ISO 10456 Abschnitt 8.3).",
     },
 }
 

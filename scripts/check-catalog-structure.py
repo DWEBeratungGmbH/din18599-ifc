@@ -29,7 +29,7 @@ GESCHUETZT = {
     "adjacency_types": ["fx.value", "fx.simplified_value"],
     "surface_resistances": ["rsi", "rse"],
     "air_layers": ["r_upward", "r_horizontal", "r_downward"],
-    "materials": ["lambda", "mu", "rho", "c", "wlg",
+    "materials": ["lambda", "mu", "mu_wet", "rho", "c", "wlg",
                   "r_value", "u_value", "g_value"],
     "moisture_conditions": ["theta_i", "phi_i", "theta_e", "phi_e",
                             "duration_days", "rsi", "rse"],
