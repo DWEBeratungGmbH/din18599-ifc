@@ -31,6 +31,7 @@ from tauwasser import (  # noqa: E402
     saettigungsdampfdruck,
     taupunkttemperatur,
     tauebenen,
+    waehle_perioden,
 )
 
 # --- Anhang B: Aussenwand, Schichten von INNEN nach AUSSEN -----------------
@@ -75,9 +76,18 @@ class _FesteDruecke(Randbedingungen):
 RB_TAU_B = _FesteDruecke(1168.0, 321.0, code="anhang_b_tau", theta_i=20.0,
                          phi_i=0.5, theta_e=-5.0, phi_e=0.8, duration_days=90,
                          rsi=0.25, rse=0.04)
+# Verdunstungsperiode nach Tabelle A.3 UND Anhang B, B.4.3: die Norm gibt hier
+# keine Temperatur und keine relative Feuchte mehr vor (Fussnote a der Tabelle),
+# sondern nur gerundete Teildruecke — p_i = p_e = 1200 Pa — und dazu den
+# Saettigungsdampfdruck IM TAUWASSERBEREICH, 1700 Pa fuer die Aussenwand.
+# theta/phi bleiben stehen, weil der Temperaturverlauf im Bauteil aus ihnen
+# folgt (gleiche Temperatur innen wie aussen, also kein Gefaelle) — fuer die
+# Druecke sind sie seit der Ausgabe 2018-10 nicht mehr massgeblich.
 RB_VERD_B = Randbedingungen(code="anhang_b_verdunstung", theta_i=12.0, phi_i=0.70,
                             theta_e=12.0, phi_e=0.70, duration_days=90,
-                            rsi=0.25, rse=0.04)
+                            rsi=0.25, rse=0.04,
+                            p_i_pa=1200.0, p_e_pa=1200.0,
+                            p_sat_condensation_zone_pa=1700.0)
 
 
 def nah(a, b, toleranz: float = 0.001) -> bool:
@@ -191,18 +201,23 @@ def main() -> int:
            f"{erg.m_c[1]:.4f}")
 
     # --- 6. Anhang B: Verdunstungsperiode ---------------------------------
-    # theta_i = theta_e = 12 Grad C -> kein Gefaelle, p_c = p_sat(12) = 1402,3 Pa
-    # in BEIDEN Ebenen; p_i = p_e = 0,70 * 1402,3 = 981,6 Pa.
-    #   g_ev1 = 2e-10 * (1402,3-981,6)/0,26  = 3,2362e-7 kg/(m2s)
-    #   g_ev2 = 2e-10 * (1402,3-981,6)/1,20  = 7,0117e-8 kg/(m2s)
-    #   t_ev1 = 0,7798/3,2362e-7 = 2,410e6 s = 27,9 d
-    #   t_ev2 = 0,0889/7,0117e-8 = 1,267e6 s = 14,7 d  -> Ebene 2 zuerst trocken
+    # Randbedingungen woertlich aus B.4.3: p_i = p_e = 1200 Pa und p_sat in
+    # BEIDEN Tauwasserebenen 1700 Pa (Aussenwand). Nicht aus theta/phi
+    # zurueckgerechnet — die Ausgabe 2018-10 gibt fuer diese Periode gar keine
+    # Temperatur mehr an.
+    #   g_ev1 = 2e-10 * (1700-1200)/0,26  = 3,84615e-7 kg/(m2s)
+    #   g_ev2 = 2e-10 * (1700-1200)/1,20  = 8,33333e-8 kg/(m2s)
+    #   t_ev1 = 0,7797/3,84615e-7 = 2,0272e6 s = 23,5 d
+    #   t_ev2 = 0,0889/8,33333e-8 = 1,0668e6 s = 12,3 d -> Ebene 2 zuerst trocken
     # Beide unter 90 d, also A.24 bis A.26. M_ev2 = M_c2 (mehr war nicht da).
+    #   M_ev1 = g_ev1*t_ev2 + (g_ev1 + 2e-10*(1700-1200)/5,70)*(t_ev - t_ev2)
+    #         = 0,4103 + (3,84615e-7 + 1,75439e-8)*6,7092e6
+    #         = 0,4103 + 2,6982 = 3,109 kg/m2
     pruefe("Anhang B: M_ev2 = M_c2 (Ebene 2 trocknet vorzeitig aus, A.24)",
            nah(erg.m_ev[1], erg.m_c[1], 1e-9),
            f"M_ev2={erg.m_ev[1]:.4f} M_c2={erg.m_c[1]:.4f}")
-    pruefe("Anhang B: M_ev1 = 2,61 kg/m2 (A.25)",
-           relativ_nah(erg.m_ev[0], 2.612, 1.0), f"{erg.m_ev[0]:.4f}")
+    pruefe("Anhang B: M_ev1 = 3,109 kg/m2 (A.25)",
+           relativ_nah(erg.m_ev[0], 3.109, 1.0), f"{erg.m_ev[0]:.4f}")
     pruefe("Anhang B: Tauwasser wird vollstaendig abgegeben (M_ev >= M_c)",
            erg.kriterium_verdunstung is True,
            f"M_ev={erg.m_ev_gesamt:.3f} >= M_c={erg.m_c_gesamt:.3f}")
@@ -242,12 +257,12 @@ def main() -> int:
            f"{erg_b.p_c[0]:.2f}")
     pruefe("Fall b: M_c = 5,817 kg/m2 (A.3/A.4)",
            relativ_nah(erg_b.m_c_gesamt, 5.817, 0.5), f"{erg_b.m_c_gesamt:.4f}")
-    # Verdunstung, A.12/A.13: p_c = p_sat(12) = 1402,3 ; p_i = p_e = 981,6
-    #   g_ev = 2e-10*[(1402,3-981,6)/0,2 + (1402,3-981,6)/2,0]
-    #        = 2e-10*[2103,5 + 210,35] = 4,6277e-7
-    #   M_ev = 4,6277e-7 * 7,776e6 = 3,598 kg/m2  -> kleiner als M_c
-    pruefe("Fall b: M_ev = 3,598 kg/m2 (A.12/A.13, PLUS statt Minus)",
-           relativ_nah(erg_b.m_ev_gesamt, 3.598, 0.5),
+    # Verdunstung, A.12/A.13: p_c = 1700 (Tabelle A.3, Wand) ; p_i = p_e = 1200
+    #   g_ev = 2e-10*[(1700-1200)/0,2 + (1700-1200)/2,0]
+    #        = 2e-10*[2500 + 250] = 5,5000e-7
+    #   M_ev = 5,5000e-7 * 7,776e6 = 4,277 kg/m2  -> kleiner als M_c
+    pruefe("Fall b: M_ev = 4,277 kg/m2 (A.12/A.13, PLUS statt Minus)",
+           relativ_nah(erg_b.m_ev_gesamt, 4.277, 0.5),
            f"{erg_b.m_ev_gesamt:.4f}")
     pruefe("Fall b: Verdunstungskriterium verletzt (M_ev < M_c)",
            erg_b.kriterium_verdunstung is False,
@@ -297,13 +312,13 @@ def main() -> int:
            len(erg_d.m_c) == 1 and relativ_nah(erg_d.m_c_gesamt, 6.123, 0.5),
            f"M_c={erg_d.m_c_gesamt:.4f}")
     # A.27/A.28: die Masse sitzt rechnerisch in der Bereichsmitte
-    # s_dcm = 0,10 + 0,5*(0,18-0,10) = 0,14. In der Verdunstungsperiode ist
-    # ueberall 12 Grad C, also p_c = p_sat(12) = 1401,81 Pa, p_i = p_e = 981,27:
-    #   g_ev = 2e-10*[(1401,81-981,27)/0,14 + (1401,81-981,27)/(2,58-0,14)]
-    #        = 2e-10*[3003,9 + 172,35] = 6,3525e-7 kg/(m2s)
-    #   M_ev = 6,3525e-7 * 7,776e6 s = 4,940 kg/m2
-    pruefe("Fall d: M_ev = 4,940 kg/m2 (A.27/A.28)",
-           len(erg_d.m_ev) == 1 and relativ_nah(erg_d.m_ev_gesamt, 4.940, 0.5),
+    # s_dcm = 0,10 + 0,5*(0,18-0,10) = 0,14. p_c = 1700 Pa nach Tabelle A.3,
+    # p_i = p_e = 1200 Pa:
+    #   g_ev = 2e-10*[(1700-1200)/0,14 + (1700-1200)/(2,58-0,14)]
+    #        = 2e-10*[3571,43 + 204,92] = 7,55269e-7 kg/(m2s)
+    #   M_ev = 7,55269e-7 * 7,776e6 s = 5,873 kg/m2
+    pruefe("Fall d: M_ev = 5,873 kg/m2 (A.27/A.28)",
+           len(erg_d.m_ev) == 1 and relativ_nah(erg_d.m_ev_gesamt, 5.873, 0.5),
            f"M_ev={erg_d.m_ev_gesamt:.4f}")
 
     # --- 10. Klassifizierung isoliert --------------------------------------
@@ -361,6 +376,90 @@ def main() -> int:
     pruefe("Innenwand: Massenkriterium nach 5.2.2 nicht angewendet",
            erg_innen.kriterium_masse is None,
            str(erg_innen.kriterium_masse))
+
+    # --- 14. Anwendungsgrenzen nach 5.2.1 ----------------------------------
+    # 5.2.1 zaehlt auf, wofuer das Periodenbilanzverfahren NICHT anzuwenden ist,
+    # darunter erdberuehrte Bauteile und Bauteile zu unbeheizten Nebenraeumen
+    # sowie Kellern. Der Nachweis muss das als Festlegung melden, nicht als
+    # fehlenden Katalogeintrag — und er darf in diesen Faellen keine Zahl
+    # liefern, die wie ein Ergebnis aussieht.
+    erg_boden = berechne(fall_b, materialien={}, element_type="slab_ground",
+                         adjacency_type="ground_slab")
+    pruefe("5.2.1: Bodenplatte gegen Erdreich -> normativ nicht vorgesehen",
+           erg_boden.normativ_nicht_vorgesehen
+           and erg_boden.nicht_anwendbar_code == "erdberuehrte_bauteile",
+           str(erg_boden.nicht_anwendbar_code))
+    pruefe("5.2.1: das ist kein Fehler, sondern eine Festlegung",
+           erg_boden.ok and erg_boden.m_c_gesamt == 0.0
+           and erg_boden.nachweis_erfuellt is None,
+           f"ok={erg_boden.ok} M_c={erg_boden.m_c_gesamt}")
+    pruefe("5.2.1: Begruendung nennt die Fundstelle",
+           "5.2.1" in erg_boden.bewertung and "Anhang D" in erg_boden.bewertung,
+           erg_boden.bewertung[:60])
+
+    erg_kellerwand = berechne(fall_b, materialien={}, element_type="wall",
+                              adjacency_type="ground_basement_heated")
+    pruefe("5.2.1: Kelleraussenwand ebenfalls ausgeschlossen",
+           erg_kellerwand.nicht_anwendbar_code == "erdberuehrte_bauteile",
+           str(erg_kellerwand.nicht_anwendbar_code))
+    erg_kellerdecke = berechne(fall_b, materialien={}, element_type="floor",
+                               adjacency_type="unheated")
+    pruefe("5.2.1: Decke zum unbeheizten Keller ausgeschlossen",
+           erg_kellerdecke.nicht_anwendbar_code
+           == "zu_unbeheizten_nebenraeumen_und_kellern",
+           str(erg_kellerdecke.nicht_anwendbar_code))
+    # Gegenprobe in der ANDEREN Richtung: die Decke unter einem nicht
+    # ausgebauten Dachraum steht in Tabelle A.3 ausdruecklich drin und darf
+    # NICHT mit "unbeheizter Nebenraum" weggefiltert werden. Ein Ausschluss-
+    # Waechter, der nur in einer Richtung geprueft wird, filtert zu viel.
+    erg_dachdecke = berechne(fall_b, materialien={}, element_type="ceiling",
+                             adjacency_type="attic_uninsulated")
+    pruefe("5.2.1 Gegenprobe: Decke unter nicht ausgebautem Dachraum bleibt drin",
+           erg_dachdecke.nicht_anwendbar_code is None
+           and erg_dachdecke.m_c_gesamt > 0.0,
+           f"code={erg_dachdecke.nicht_anwendbar_code} M_c={erg_dachdecke.m_c_gesamt:.3f}")
+
+    # --- 15. Verdunstungsperiode: Wand gegen dunkles Dach ------------------
+    # Tabelle A.3 fuehrt drei Zeilen zum Saettigungsdampfdruck im
+    # Tauwasserbereich. Waende, Decken unter nicht ausgebauten Dachraeumen und
+    # verschattete oder helle Daecher teilen sich eine Zeile; unverschattete
+    # Daecher mit dunkler Deckung bekommen einen eigenen, hoeheren Wert.
+    if kw.ok:
+        _, v_wand = waehle_perioden(kw, "wall", "exterior", None)
+        _, v_dach_hell = waehle_perioden(kw, "roof", "exterior",
+                                         "shaded_or_light_covering")
+        _, v_dach_dunkel = waehle_perioden(kw, "roof", "exterior",
+                                           "unshaded_dark_covering")
+        pruefe("Tab. A.3: Wand bekommt die allgemeine Verdunstungsperiode",
+               v_wand.code == "verdunstungsperiode_standard", v_wand.code)
+        pruefe("Tab. A.3, 5.2.1: verschattetes/helles Dach rechnet wie die Wand",
+               v_dach_hell.code == "verdunstungsperiode_standard",
+               v_dach_hell.code)
+        pruefe("Tab. A.3: unverschattetes dunkles Dach hat einen eigenen Eintrag",
+               v_dach_dunkel.code
+               == "verdunstungsperiode_dach_unverschattet_dunkel",
+               v_dach_dunkel.code)
+        pruefe("Tab. A.3: das dunkle Dach darf mehr abgeben (hoeherer p_sat)",
+               v_dach_dunkel.p_sat_condensation_zone_pa
+               > v_wand.p_sat_condensation_zone_pa,
+               f"{v_dach_dunkel.p_sat_condensation_zone_pa} gegen "
+               f"{v_wand.p_sat_condensation_zone_pa}")
+        pruefe("Tab. A.3: Teildruecke innen und aussen sind gleich",
+               nah(v_wand.p_i, v_wand.p_e, 1e-9), f"{v_wand.p_i}/{v_wand.p_e}")
+        # Wirkung im Ergebnis: derselbe Aufbau, nur als dunkles Dach gerechnet,
+        # gibt mehr ab. Ohne die Eintrags-Auswahl waere der Unterschied
+        # unsichtbar gewesen.
+        erg_wand = berechne(ANHANG_B, materialien={}, element_type="wall",
+                            adjacency_type="exterior")
+        erg_dach = berechne(ANHANG_B, materialien={}, element_type="roof",
+                            adjacency_type="exterior",
+                            roof_exposure="unshaded_dark_covering")
+        pruefe("Dunkles Dach gibt mehr ab als dieselbe Wand",
+               erg_dach.m_ev_gesamt > erg_wand.m_ev_gesamt,
+               f"{erg_dach.m_ev_gesamt:.3f} gegen {erg_wand.m_ev_gesamt:.3f}")
+        pruefe("Tauperiode bleibt davon unberuehrt",
+               nah(erg_dach.m_c_gesamt, erg_wand.m_c_gesamt, 1e-9),
+               f"{erg_dach.m_c_gesamt:.4f}")
 
     print()
     print(f"{'ALLE TESTS BESTANDEN' if fehler == 0 else str(fehler) + ' TEST(S) FEHLGESCHLAGEN'}")

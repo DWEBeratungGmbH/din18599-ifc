@@ -32,6 +32,7 @@ GESCHUETZT = {
     "materials": ["lambda", "mu", "mu_wet", "rho", "c", "wlg",
                   "r_value", "u_value", "g_value"],
     "moisture_conditions": ["theta_i", "phi_i", "theta_e", "phi_e",
+                            "p_i_pa", "p_e_pa", "p_sat_condensation_zone_pa",
                             "duration_days", "rsi", "rse"],
     "thermal_corrections": ["delta_u_double_prime"],
 }

@@ -1,7 +1,7 @@
 {
   "$schema_ref": "https://din18599-ifc.de/schema/v4.0/catalog-envelope",
   "catalog_id": "moisture_conditions",
-  "catalog_version": "1.0.0",
+  "catalog_version": "1.1.0",
   "catalog_source": "core",
   "dimension": {
     "type": "norm_edition",
@@ -9,8 +9,8 @@
   },
   "title": "Randbedingungen des Periodenbilanzverfahrens (Tauwassernachweis)",
   "description": "Klimarandbedingungen der Tau- und Verdunstungsperiode, der Diffusionsleitkoeffizient von Luft und die Bewertungsgrenzwerte des Tauwassernachweises. Die Zuordnungslogik (welcher Bauteiltyp welche Periode bekommt, wann das Massenkriterium greift) ist DWE-eigen und oeffentlich; die ZAHLENWERTE stammen aus DIN 4108-3 und liegen im privaten Werte-Overlay.",
-  "last_updated": "2026-07-22",
-  "norm_ref": "DIN 4108-3:2018-10, Tabelle A.3 (Klimarandbedingungen, Rsi/Rse), Abschnitt C.2.4 (Diffusionsleitkoeffizient delta_0), Abschnitte 5.2.2 und 5.3 (Bewertungskriterien).",
+  "last_updated": "2026-09-18",
+  "norm_ref": "DIN 4108-3:2018-10, Tabelle A.3 (Klimarandbedingungen), Abschnitt A.2.2 (Rsi/Rse des Periodenbilanzverfahrens), Abschnitt 5.2.1 (Anwendungsgrenzen), Abschnitt C.2.4 (Diffusionsleitkoeffizient delta_0), Abschnitte 5.2.2 und 5.3 (Bewertungskriterien).",
   "values_overlay": {
     "required": true,
     "expected_file": "catalog/values/moisture_conditions.2018-10.values.json",
@@ -27,11 +27,13 @@
       "phi_i": null,
       "theta_e": null,
       "phi_e": null,
+      "p_i_pa": null,
+      "p_e_pa": null,
       "duration_days": null,
       "rsi": null,
       "rse": null,
       "norm_cell": "T-A.3-Tauperiode",
-      "note_de": "Dezember bis Februar. Rsi weicht bewusst von DIN EN ISO 6946 Tabelle 7 ab — der Tauwassernachweis rechnet mit einem eigenen inneren Uebergangswiderstand.",
+      "note_de": "Dezember bis Februar. Rsi weicht bewusst von DIN EN ISO 6946 Tabelle 7 ab — der Tauwassernachweis rechnet nach A.2.2 in allen vier Faellen mit Rsi = 0,25 und Rse = 0,04. p_i_pa/p_e_pa sind die in Tabelle A.3 unmittelbar angegebenen Teildruecke; theta/phi stehen daneben, weil der Temperaturverlauf und damit die Saettigungskurve aus ihnen folgt.",
       "applies_to_element_type": [
         "wall",
         "roof",
@@ -44,17 +46,20 @@
     },
     {
       "code": "verdunstungsperiode_standard",
-      "name_de": "Verdunstungsperiode, Aussenbauteile gegen Aussenluft",
+      "name_de": "Verdunstungsperiode, Waende und Decken unter nicht ausgebauten Dachraeumen sowie verschattete oder helle Daecher",
       "period": "evaporation",
       "theta_i": null,
       "phi_i": null,
       "theta_e": null,
       "phi_e": null,
+      "p_i_pa": null,
+      "p_e_pa": null,
+      "p_sat_condensation_zone_pa": null,
       "duration_days": null,
       "rsi": null,
       "rse": null,
       "norm_cell": "T-A.3-Verdunstungsperiode",
-      "note_de": "Juni bis August. Innen- und Aussenklima sind gleich — im Bauteil stellt sich kein Temperaturgefaelle ein, deshalb ist der Saettigungsdruck in allen Tauebenen gleich gross (Voraussetzung von A.14 bis A.26).",
+      "note_de": "Juni bis August. Tabelle A.3 gibt fuer diese Periode NUR Teildruecke vor (Fussnote a): p_i = p_e, und dazu einen tabellierten Saettigungsdampfdruck im Tauwasserbereich. Die daneben stehenden theta/phi stammen aus der Vorgaenger-ausgabe DIN 4108-3:2001 und sind mit den Teildruecken der Ausgabe 2018-10 nicht deckungsgleich — p_i_pa/p_e_pa haben deshalb Vorrang. Weil innen und aussen derselbe Teildruck anliegt, ist der Saettigungsdruck in allen Tauebenen gleich gross (Voraussetzung von A.14 bis A.26). Verschattete Daecher und Daecher mit heller Deckung oder Abdichtung fallen nach 5.2.1 ausdruecklich unter DIESEN Eintrag, nicht unter den Dach-Eintrag.",
       "applies_to_element_type": [
         "wall",
         "roof",
@@ -63,6 +68,32 @@
       "applies_to_adjacency": [
         "exterior",
         "attic_uninsulated"
+      ]
+    },
+    {
+      "code": "verdunstungsperiode_dach_unverschattet_dunkel",
+      "name_de": "Verdunstungsperiode, unverschattetes Dach mit dunkler Deckung oder Abdichtung",
+      "period": "evaporation",
+      "theta_i": null,
+      "phi_i": null,
+      "theta_e": null,
+      "phi_e": null,
+      "p_i_pa": null,
+      "p_e_pa": null,
+      "p_sat_condensation_zone_pa": null,
+      "duration_days": null,
+      "rsi": null,
+      "rse": null,
+      "norm_cell": "T-A.3-Verdunstungsperiode-Dach-unverschattet-dunkel",
+      "note_de": "Tabelle A.3 fuehrt fuer die Verdunstungsperiode drei Zeilen zum Saettigungsdampfdruck im Tauwasserbereich. Die dritte — unverschattete Daecher mit dunklen Deckungen oder Abdichtungen, die Aufenthaltsraeume gegen Aussenluft abschliessen — traegt einen HOEHEREN Wert als die Wand-Zeile; das dunkle Dach heizt sich in der Verdunstungsperiode staerker auf und kann mehr abgeben. Teildruecke, Dauer und Uebergangswiderstaende sind dieselben wie bei 'verdunstungsperiode_standard'; der Unterschied liegt allein in p_sat_condensation_zone_pa. ACHTUNG Auswahl: dieser Eintrag ist der speziellere und muss VOR 'verdunstungsperiode_standard' geprueft werden. Er steht hier trotzdem hinter ihm, damit Konsumenten, die schlicht die erste Verdunstungsperiode nehmen, weiter den Wand-Fall treffen und nicht stillschweigend auf den guenstigeren Dachwert springen.",
+      "applies_to_element_type": [
+        "roof"
+      ],
+      "applies_to_adjacency": [
+        "exterior"
+      ],
+      "applies_to_roof_exposure": [
+        "unshaded_dark_covering"
       ]
     }
   ],
@@ -101,6 +132,95 @@
         "unit": "kg/(m2*h^0.5)",
         "value": null,
         "norm_cell": "5.2.2"
+      }
+    ]
+  },
+  "method_scope": {
+    "description": "Anwendungsgrenzen des Periodenbilanzverfahrens nach DIN 4108-3:2018-10, Abschnitt 5.2.1. Die Norm zaehlt dort abschliessend auf, wofuer das Glaser-Verfahren NICHT anzuwenden ist, und verweist fuer diese Faelle auf Anhang D (hygrothermische Simulation, z.B. nach DIN EN 15026). Der Block ist reine Struktur — er traegt keine Normzahlen. WARUM ER EXISTIERT: ohne ihn hat ein erdberuehrtes Bauteil im Katalog schlicht keine Nachweisperiode, und ein Konsument kann 'normativ nicht vorgesehen' nicht von 'Katalogluecke' unterscheiden. Eine Luecke sieht wie ein Versehen aus; dieser Block sagt ausdruecklich, dass es keins ist.",
+    "referral": "DIN 4108-3:2018-10, Anhang D",
+    "not_applicable": [
+      {
+        "code": "erdberuehrte_bauteile",
+        "name_de": "Erdberuehrte Bauteile",
+        "norm_cell": "5.2.1",
+        "applies_to_element_type": [
+          "wall",
+          "roof",
+          "ceiling",
+          "floor",
+          "slab_ground",
+          "slab_basement"
+        ],
+        "applies_to_adjacency": [
+          "ground_slab",
+          "ground_basement_heated",
+          "ground_basement_unheated"
+        ],
+        "note_de": "5.2.1 Spiegelstrich 3. Betrifft Bodenplatten und Kelleraussenwaende gleichermassen. Ergaenzend nimmt 5.3.3 erdberuehrte Aussenbauteile mit Abdichtung nach DIN 18533 ausdruecklich vom rechnerischen Nachweis aus, und 5.3.1 haelt fest, dass das Periodenbilanzverfahren zur Beurteilung dieser Bauteile nicht geeignet ist. D.2.4 nennt die Randbedingungen, die STATTDESSEN in einer hygrothermischen Simulation anzusetzen sind."
+      },
+      {
+        "code": "zu_unbeheizten_nebenraeumen_und_kellern",
+        "name_de": "Bauteile zu unbeheizten Nebenraeumen sowie Kellern",
+        "norm_cell": "5.2.1",
+        "applies_to_element_type": [
+          "wall",
+          "roof",
+          "ceiling",
+          "floor",
+          "slab_ground",
+          "slab_basement"
+        ],
+        "applies_to_adjacency": [
+          "unheated",
+          "low_heated",
+          "internal_unheated",
+          "ground_basement_unheated",
+          "floor_suspended",
+          "glass_single",
+          "glass_double",
+          "glass_triple"
+        ],
+        "note_de": "5.2.1 Spiegelstrich 4. Die Kellerdecke ueber einem unbeheizten Keller faellt hierunter, ebenso Bauteile zu einem unbeheizten Glasvorbau — 5.2.1 Spiegelstrich 1 schliesst Konstruktionen unbeheizter Raeume ohnehin aus. NICHT hierunter faellt die Decke unter einem nicht ausgebauten Dachraum: Tabelle A.3 nennt sie ausdruecklich als Anwendungsfall, weil der belueftete Dachraum rechnerisch auf Aussenklima liegt (adjacency 'attic_uninsulated')."
+      }
+    ],
+    "further_exclusions": [
+      {
+        "code": "unbeheizte_gekuehlte_oder_feuchtelast_raeume",
+        "name_de": "Konstruktionen von Raeumen, die unbeheizt, unter der Norm-Raumtemperatur gekuehlt oder mit hoher Feuchtelast beaufschlagt sind (z.B. Schwimmbaeder)",
+        "norm_cell": "5.2.1"
+      },
+      {
+        "code": "hoehenlage",
+        "name_de": "Gebaeude oberhalb der in 5.2.1 genannten Hoehenlage",
+        "norm_cell": "5.2.1",
+        "note_de": "Der Schwellwert ist eine Normzahl und steht deshalb nicht hier. Die Bedingung ist nicht aus element_type oder adjacency ableitbar — sie braucht den Standort."
+      },
+      {
+        "code": "begruente_bekieste_und_belegte_daecher",
+        "name_de": "Begruente und bekieste Dachkonstruktionen sowie solche mit Plattenbelaegen und Holzrosten",
+        "norm_cell": "5.2.1"
+      },
+      {
+        "code": "innendaemmung_sorptiv_kapillar",
+        "name_de": "Innendaemmung mit ausgepraegten sorptiven und kapillaren Eigenschaften oberhalb des in 5.2.1 genannten Waermedurchlasswiderstands auf einschaligen Aussenwaenden",
+        "norm_cell": "5.2.1",
+        "note_de": "Der R-Schwellwert ist eine Normzahl und steht deshalb nicht hier."
+      },
+      {
+        "code": "austrocknungsverhalten",
+        "name_de": "Berechnung des natuerlichen Austrocknungsverhaltens (Rohbaufeuchte, Niederschlagswasser)",
+        "norm_cell": "5.2.1"
+      },
+      {
+        "code": "holzdach_metalldeckung_ohne_hinterlueftung",
+        "name_de": "Gedaemmte, nicht belueftete Holzdachkonstruktionen mit Metalldachdeckung oder mit Abdichtung auf Schalung oder Beplankung ohne Hinterlueftung",
+        "norm_cell": "5.2.1"
+      },
+      {
+        "code": "bauteile_ohne_nachweispflicht_nach_5_3",
+        "name_de": "Bauteile nach Abschnitt 5.3, fuer die kein rechnerischer Tauwassernachweis erforderlich ist",
+        "norm_cell": "5.2.1",
+        "note_de": "5.3.1: \"Das Periodenbilanzverfahren ist fuer die Beurteilung der Bauteile nach 5.3 nicht geeignet.\" Die Aufzaehlung in 5.3.2 bis 5.3.5 ist konstruktionsscharf und laesst sich aus element_type/adjacency allein NICHT ableiten — sie bleibt bewusst unmodelliert, statt sie zu raten."
       }
     ]
   }

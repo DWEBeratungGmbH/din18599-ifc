@@ -63,6 +63,7 @@ import json
 import math
 import sys
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -137,20 +138,40 @@ def taupunkttemperatur(p: float) -> float:
 class Randbedingungen:
     """Eine Periode aus Tabelle A.3, plus delta_0 und die Grenzwerte."""
     code: str = ""
+    period: str = ""
     theta_i: float | None = None
     phi_i: float | None = None
     theta_e: float | None = None
     phi_e: float | None = None
+    # Teildruecke direkt aus Tabelle A.3. Sie haben Vorrang vor der
+    # Rueckrechnung aus theta/phi, denn fuer die VERDUNSTUNGSPERIODE gibt die
+    # Ausgabe 2018-10 ueberhaupt keine Temperatur und keine relative Feuchte mehr
+    # an (Fussnote a der Tabelle) — nur noch gerundete Teildruecke. Das Beispiel
+    # in Anhang B rechnet entsprechend mit p_i = p_e = 1200 Pa, waehrend die
+    # Rueckrechnung aus den Altwerten 12 Grad C / 70 % rund 982 Pa liefert.
+    p_i_pa: float | None = None
+    p_e_pa: float | None = None
+    # Nur Verdunstungsperiode: Tabelle A.3 gibt den Saettigungsdampfdruck IM
+    # TAUWASSERBEREICH tabellarisch vor, statt ihn aus dem Temperaturverlauf zu
+    # bestimmen. Genau hier unterscheiden sich Wand und dunkles Dach.
+    p_sat_condensation_zone_pa: float | None = None
     duration_days: float | None = None
     rsi: float | None = None
     rse: float | None = None
+    applies_to_element_type: tuple = ()
+    applies_to_adjacency: tuple = ()
+    applies_to_roof_exposure: tuple = ()
 
     @property
     def p_i(self) -> float:
+        if self.p_i_pa is not None:
+            return self.p_i_pa
         return self.phi_i * saettigungsdampfdruck(self.theta_i)
 
     @property
     def p_e(self) -> float:
+        if self.p_e_pa is not None:
+            return self.p_e_pa
         return self.phi_e * saettigungsdampfdruck(self.theta_e)
 
     @property
@@ -161,6 +182,34 @@ class Randbedingungen:
     def vollstaendig(self) -> bool:
         return None not in (self.theta_i, self.phi_i, self.theta_e, self.phi_e,
                             self.duration_days, self.rsi, self.rse)
+
+    def passt(self, element_type: str | None, adjacency_type: str | None,
+              roof_exposure: str | None) -> bool:
+        """
+        Trifft dieser Eintrag die Bauteilsituation?
+
+        Eine leere applies_to_*-Liste heisst "keine Einschraenkung". Ein Eintrag
+        MIT Einschraenkung ist damit automatisch der speziellere — die Auswahl
+        in waehle_perioden() nutzt das, um das unverschattete dunkle Dach vor der
+        allgemeinen Verdunstungsperiode zu pruefen.
+        """
+        for wert, erlaubt in ((element_type, self.applies_to_element_type),
+                              (adjacency_type, self.applies_to_adjacency),
+                              (roof_exposure, self.applies_to_roof_exposure)):
+            if erlaubt and wert is not None and wert not in erlaubt:
+                return False
+            if erlaubt and wert is None:
+                # Der Eintrag fordert eine Eigenschaft, die der Aufrufer nicht
+                # kennt. Nicht raten — der allgemeinere Eintrag greift.
+                return False
+        return True
+
+    @property
+    def spezifitaet(self) -> int:
+        """Anzahl der Einschraenkungen. Mehr Einschraenkungen = spezieller."""
+        return sum(1 for a in (self.applies_to_element_type,
+                               self.applies_to_adjacency,
+                               self.applies_to_roof_exposure) if a)
 
 
 @dataclass
@@ -198,10 +247,16 @@ def lade_randbedingungen() -> Katalogwerte:
     for eintrag in roh.get("entries", []):
         rb = Randbedingungen(
             code=eintrag.get("code", ""),
+            period=eintrag.get("period", ""),
             theta_i=eintrag.get("theta_i"), phi_i=eintrag.get("phi_i"),
             theta_e=eintrag.get("theta_e"), phi_e=eintrag.get("phi_e"),
+            p_i_pa=eintrag.get("p_i_pa"), p_e_pa=eintrag.get("p_e_pa"),
+            p_sat_condensation_zone_pa=eintrag.get("p_sat_condensation_zone_pa"),
             duration_days=eintrag.get("duration_days"),
             rsi=eintrag.get("rsi"), rse=eintrag.get("rse"),
+            applies_to_element_type=tuple(eintrag.get("applies_to_element_type") or ()),
+            applies_to_adjacency=tuple(eintrag.get("applies_to_adjacency") or ()),
+            applies_to_roof_exposure=tuple(eintrag.get("applies_to_roof_exposure") or ()),
         )
         kw.perioden[rb.code] = rb
         if not rb.vollstaendig:
@@ -232,14 +287,83 @@ def lade_randbedingungen() -> Katalogwerte:
     return kw
 
 
-def waehle_perioden(kw: Katalogwerte) -> tuple[Randbedingungen | None,
-                                               Randbedingungen | None]:
-    """Erste Tau- und erste Verdunstungsperiode aus dem Katalog."""
-    tau = next((r for r in kw.perioden.values()
-                if r.code.startswith("tauperiode")), None)
-    verd = next((r for r in kw.perioden.values()
-                 if r.code.startswith("verdunstungsperiode")), None)
-    return tau, verd
+def waehle_perioden(
+    kw: Katalogwerte,
+    element_type: str | None = None,
+    adjacency_type: str | None = None,
+    roof_exposure: str | None = None,
+) -> tuple[Randbedingungen | None, Randbedingungen | None]:
+    """
+    Tau- und Verdunstungsperiode fuer eine Bauteilsituation.
+
+    Tabelle A.3 fuehrt fuer die Verdunstungsperiode MEHRERE Zeilen: Waende und
+    Decken unter nicht ausgebauten Dachraeumen sowie verschattete oder helle
+    Daecher auf der einen Seite, unverschattete Daecher mit dunkler Deckung oder
+    Abdichtung auf der anderen. Sie unterscheiden sich im Saettigungsdampfdruck
+    im Tauwasserbereich. Deshalb reicht "nimm die erste Verdunstungsperiode"
+    nicht mehr — es gewinnt der SPEZIELLSTE passende Eintrag.
+
+    Findet sich kein passender Eintrag, faellt die Auswahl auf den ersten
+    Eintrag der jeweiligen Periode zurueck. Die applies_to_*-Listen sind eine
+    Zuordnungshilfe, kein Ausschlusskriterium — wofuer das Verfahren gar nicht
+    gilt, steht im Block method_scope und wird in berechne() geprueft.
+    """
+    def auswahl(art: str) -> Randbedingungen | None:
+        kandidaten = [r for r in kw.perioden.values() if r.code.startswith(art)]
+        if not kandidaten:
+            return None
+        passend = [r for r in kandidaten
+                   if r.passt(element_type, adjacency_type, roof_exposure)]
+        if not passend:
+            return kandidaten[0]
+        return max(passend, key=lambda r: r.spezifitaet)
+
+    return auswahl("tauperiode"), auswahl("verdunstungsperiode")
+
+
+@lru_cache(maxsize=1)
+def _method_scope() -> dict:
+    """
+    Block method_scope aus moisture_conditions, einmal gelesen.
+
+    Er wird bei JEDEM Bauteil abgefragt; ohne Cache waere das ein Dateizugriff
+    je Bauteil. Der Block ist reine Struktur ohne Overlay-Werte, ein Cache ueber
+    die Prozesslaufzeit ist deshalb unkritisch.
+    """
+    roh, _ = lade_katalog_roh("moisture_conditions")
+    return (roh or {}).get("method_scope") or {}
+
+
+def nicht_anwendbar(element_type: str | None,
+                    adjacency_type: str | None) -> tuple[str, str] | None:
+    """
+    Prueft die Anwendungsgrenzen nach DIN 4108-3 5.2.1 (Block method_scope).
+
+    Rueckgabe (code, Klartext) fuer einen ausgeschlossenen Fall, sonst None.
+
+    Das ist der Unterschied zwischen "die Norm sieht hier keinen Nachweis vor"
+    und "im Katalog fehlt etwas". Ohne diese Pruefung faende ein erdberuehrtes
+    Bauteil im Katalog schlicht keine Periode — und das sieht wie eine Luecke
+    aus, obwohl es eine Festlegung ist.
+    """
+    bereich = _method_scope()
+    for fall in bereich.get("not_applicable", []):
+        el = fall.get("applies_to_element_type") or []
+        adj = fall.get("applies_to_adjacency") or []
+        if el and element_type is not None and element_type not in el:
+            continue
+        if adj and adjacency_type is not None and adjacency_type not in adj:
+            continue
+        if adj and adjacency_type is None:
+            continue
+        return fall.get("code", ""), (
+            f"{fall.get('name_de', fall.get('code', ''))} — das "
+            f"Periodenbilanzverfahren ist dafuer nach DIN 4108-3 "
+            f"{fall.get('norm_cell', '5.2.1')} NICHT anzuwenden. Verwiesen wird "
+            f"auf {bereich.get('referral', 'DIN 4108-3, Anhang D')}. "
+            f"Das ist eine Festlegung der Norm, keine Katalogluecke."
+        )
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -501,7 +625,8 @@ def tauperiode(feld: Feld, fall: str, ebenen: list, delta_0: float,
 
 
 def verdunstungsperiode(feld: Feld, fall: str, ebenen: list, m_c: list,
-                        delta_0: float, t_ev: float) -> dict:
+                        delta_0: float, t_ev: float,
+                        p_sat_tauwasserbereich: float | None = None) -> dict:
     """
     Abgegebene Masse der Verdunstungsperiode, A.12 bis A.28.
 
@@ -513,15 +638,27 @@ def verdunstungsperiode(feld: Feld, fall: str, ebenen: list, m_c: list,
     austrocknen kann (A.16/A.17). Ab diesem Zeitpunkt ist sie keine Quelle mehr,
     sondern ein Durchgang — die verbleibende Ebene gibt dann auch ueber die
     Strecke ab, die vorher die andere Ebene belegt hat (A.22/A.25).
+
+    p_sat_tauwasserbereich ueberschreibt den aus dem Temperaturfeld bestimmten
+    Saettigungsdruck in den Tauebenen. Tabelle A.3 gibt ihn fuer die
+    Verdunstungsperiode TABELLARISCH vor, und Anhang B rechnet das Normbeispiel
+    genau so (B.4.3: p_i = p_e = 1200 Pa, p_sat in den Tauwasserebenen 1700 Pa
+    fuer die Aussenwand). Ohne die Vorgabe bleibt es beim Temperaturfeld — das
+    brauchen Aufrufer, die eigene Randbedingungen mitbringen.
     """
     sdt = feld.sd_total
     p_i, p_e = feld.p_i, feld.p_e
     ergebnis: dict = {"warnungen": []}
 
+    def p_sat_tau(vorgabe_ersatz: float) -> float:
+        """Tabellenwert, wenn gesetzt — sonst der Wert aus dem Temperaturfeld."""
+        return (p_sat_tauwasserbereich if p_sat_tauwasserbereich is not None
+                else vorgabe_ersatz)
+
     if fall == "b":
         c = ebenen[0]
         sdc = feld.sd[c]
-        p_c = feld.p_sat_bei_sd(sdc)
+        p_c = p_sat_tau(feld.p_sat_bei_sd(sdc))
         g_ev = delta_0 * ((p_c - p_i) / sdc + (p_c - p_e) / (sdt - sdc))
         ergebnis.update({"g_ev": [g_ev], "m_ev": [g_ev * t_ev],
                          "m_ev_gesamt": g_ev * t_ev, "p_c": [p_c]})
@@ -531,7 +668,7 @@ def verdunstungsperiode(feld: Feld, fall: str, ebenen: list, m_c: list,
         sdc1, sdc2 = feld.sd[ebenen[0]], feld.sd[ebenen[1]]
         # A.27: die gesamte Masse sitzt rechnerisch in der Bereichsmitte.
         sdcm = sdc1 + 0.5 * (sdc2 - sdc1)
-        p_c = feld.p_sat_bei_sd(sdcm)
+        p_c = p_sat_tau(feld.p_sat_bei_sd(sdcm))
         g_ev = delta_0 * ((p_c - p_i) / sdcm + (p_c - p_e) / (sdt - sdcm))
         ergebnis.update({"g_ev": [g_ev], "m_ev": [g_ev * t_ev],
                          "m_ev_gesamt": g_ev * t_ev, "p_c": [p_c],
@@ -541,8 +678,8 @@ def verdunstungsperiode(feld: Feld, fall: str, ebenen: list, m_c: list,
     # --- Fall c ------------------------------------------------------------
     c1, c2 = ebenen
     sdc1, sdc2 = feld.sd[c1], feld.sd[c2]
-    p_c1 = feld.p_sat_bei_sd(sdc1)
-    p_c2 = feld.p_sat_bei_sd(sdc2)
+    p_c1 = p_sat_tau(feld.p_sat_bei_sd(sdc1))
+    p_c2 = p_sat_tau(feld.p_sat_bei_sd(sdc2))
     if abs(p_c1 - p_c2) > DRUCK_TOLERANZ:
         # A.14 bis A.26 setzen p_c1 = p_c2 voraus; nur dann fliesst zwischen den
         # Ebenen nichts. Bei den Randbedingungen der Tabelle A.3 ist das erfuellt,
@@ -619,14 +756,22 @@ class Ergebnis:
     bewertung: str = ""
     warnungen: list = field(default_factory=list)
     fehler: list = field(default_factory=list)
+    # Gesetzt, wenn das Verfahren nach 5.2.1 fuer diese Bauteilsituation gar
+    # nicht anzuwenden ist. KEIN Fehler — ein Fehler hiesse "etwas ist kaputt",
+    # hier ist die Norm schlicht nicht zustaendig.
+    nicht_anwendbar_code: str | None = None
 
     @property
     def ok(self) -> bool:
         return not self.fehler
 
     @property
+    def normativ_nicht_vorgesehen(self) -> bool:
+        return self.nicht_anwendbar_code is not None
+
+    @property
     def nachweis_erfuellt(self) -> bool | None:
-        if self.fehler:
+        if self.fehler or self.nicht_anwendbar_code is not None:
             return None
         if self.fall == "keine_kondensation":
             return True
@@ -643,6 +788,7 @@ def berechne(
     rb_verdunstung: Randbedingungen | None = None,
     element_type: str | None = "wall",
     adjacency_type: str | None = "exterior",
+    roof_exposure: str | None = None,
 ) -> Ergebnis:
     """
     Tauwassernachweis fuer einen Schichtaufbau.
@@ -653,13 +799,23 @@ def berechne(
     und wird nicht geraten.
     """
     erg = Ergebnis()
+
+    # Anwendungsgrenzen nach 5.2.1 ZUERST — vor jeder Zahl. Wo das Verfahren
+    # nicht gilt, ist ein gerechnetes Ergebnis schlimmer als gar keins: es saehe
+    # aus wie ein Nachweis.
+    ausgeschlossen = nicht_anwendbar(element_type, adjacency_type)
+    if ausgeschlossen is not None:
+        erg.nicht_anwendbar_code, erg.bewertung = ausgeschlossen
+        return erg
+
     materialien = lade_materialien() if materialien is None else materialien
     kw = lade_randbedingungen() if katalogwerte is None else katalogwerte
     if not kw.ok:
         erg.fehler.extend(kw.fehler)
         return erg
 
-    standard_tau, standard_verd = waehle_perioden(kw)
+    standard_tau, standard_verd = waehle_perioden(
+        kw, element_type, adjacency_type, roof_exposure)
     rb_tau = rb_tau or standard_tau
     rb_verdunstung = rb_verdunstung or standard_verd
     if rb_tau is None or rb_verdunstung is None:
@@ -724,8 +880,10 @@ def berechne(
     if fehler:
         erg.fehler.extend(fehler)
         return erg
-    verd = verdunstungsperiode(feld_verd, erg.fall, ebenen, erg.m_c,
-                               kw.delta_0, rb_verdunstung.dauer_s)
+    verd = verdunstungsperiode(
+        feld_verd, erg.fall, ebenen, erg.m_c, kw.delta_0,
+        rb_verdunstung.dauer_s,
+        p_sat_tauwasserbereich=rb_verdunstung.p_sat_condensation_zone_pa)
     erg.m_ev = verd["m_ev"]
     erg.m_ev_gesamt = verd["m_ev_gesamt"]
     erg.warnungen.extend(verd.get("warnungen", []))
@@ -815,6 +973,11 @@ def main() -> int:
     p.add_argument("--aufbau", help="JSON-Datei mit layers[] von innen nach aussen")
     p.add_argument("--element-type", default="wall")
     p.add_argument("--adjacency", default="exterior")
+    p.add_argument("--roof-exposure", default=None,
+                   choices=["shaded_or_light_covering", "unshaded_dark_covering"],
+                   help="Dachoberflaeche nach DIN 4108-3 5.2.1 — entscheidet "
+                        "ueber den Saettigungsdampfdruck im Tauwasserbereich "
+                        "der Verdunstungsperiode")
     args = p.parse_args()
 
     hinweis = None
@@ -838,7 +1001,8 @@ def main() -> int:
         return 2
 
     erg = berechne(layers, element_type=args.element_type,
-                   adjacency_type=args.adjacency)
+                   adjacency_type=args.adjacency,
+                   roof_exposure=args.roof_exposure)
 
     print(f"Aufbau:       {name}")
     if hinweis:

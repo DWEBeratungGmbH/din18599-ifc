@@ -53,6 +53,7 @@ FELDER = {
     },
     "moisture_conditions": {
         "entries": ["theta_i", "phi_i", "theta_e", "phi_e",
+                    "p_i_pa", "p_e_pa", "p_sat_condensation_zone_pa",
                     "duration_days", "rsi", "rse"],
         "extra": [("diffusion", "entries", "value"),
                   ("assessment_limits", "entries", "value")],

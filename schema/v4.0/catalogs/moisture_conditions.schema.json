@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://din18599-ifc.de/schema/v4.0/catalogs/moisture_conditions",
   "title": "Entry-Schema: moisture_conditions",
-  "description": "Randbedingungen einer Periode des Periodenbilanzverfahrens nach DIN 4108-3 Tabelle A.3. Ein Eintrag beschreibt genau eine Periode (Tauperiode oder Verdunstungsperiode) mit Innen- und Aussenklima, Dauer und den Uebergangswiderstaenden des Nachweises. Die Uebergangswiderstaende weichen bewusst von DIN EN ISO 6946 Tabelle 7 ab — der Tauwassernachweis rechnet mit eigenen Randbedingungen.",
+  "description": "Randbedingungen einer Periode des Periodenbilanzverfahrens nach DIN 4108-3 Tabelle A.3. Ein Eintrag beschreibt genau eine Periode (Tauperiode oder Verdunstungsperiode) mit Innen- und Aussenklima, Dauer und den Uebergangswiderstaenden des Nachweises. Die Uebergangswiderstaende weichen bewusst von DIN EN ISO 6946 Tabelle 7 ab — der Tauwassernachweis rechnet mit eigenen Randbedingungen. Die Klimarandbedingungen stehen doppelt: als theta/phi (historische Form, DIN 4108-3:2001) und als Teildruecke p_i_pa/p_e_pa (Form der Ausgabe 2018-10). Wo ein Teildruck gesetzt ist, hat er Vorrang.",
   "type": "object",
   "required": [
     "code",
@@ -72,6 +72,33 @@
       "maximum": 1,
       "description": "Relative Luftfeuchte aussen als Anteil (0 bis 1). null = Wert liegt im privaten Werte-Overlay."
     },
+    "p_i_pa": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100000,
+      "description": "Wasserdampfteildruck der Raumluft [Pa] nach DIN 4108-3 Tabelle A.3. Vorrang vor der Rueckrechnung aus theta_i/phi_i: Tabelle A.3 gibt fuer die Verdunstungsperiode AUSSCHLIESSLICH gerundete Teildruecke vor (Fussnote a), keine Temperatur und keine relative Feuchte. null = Wert liegt im privaten Werte-Overlay."
+    },
+    "p_e_pa": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100000,
+      "description": "Wasserdampfteildruck der Aussenluft [Pa] nach DIN 4108-3 Tabelle A.3. Vorrang vor der Rueckrechnung aus theta_e/phi_e. null = Wert liegt im privaten Werte-Overlay."
+    },
+    "p_sat_condensation_zone_pa": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100000,
+      "description": "Saettigungsdampfdruck IM TAUWASSERBEREICH [Pa], nur Verdunstungsperiode. Tabelle A.3 gibt ihn tabellarisch vor, statt ihn aus dem Temperaturverlauf zu bestimmen — und unterscheidet dabei nach Bauteilart und Dachoberflaeche. Genau darin liegt der Unterschied zwischen Wand- und Dach-Verdunstungsperiode. null = Wert liegt im privaten Werte-Overlay."
+    },
     "duration_days": {
       "type": [
         "number",
@@ -124,6 +151,17 @@
     },
     "note": {
       "type": "string"
+    },
+    "applies_to_roof_exposure": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "shaded_or_light_covering",
+          "unshaded_dark_covering"
+        ]
+      },
+      "description": "Zusatzbedingung fuer Daecher. Fehlt das Feld, gilt der Eintrag unabhaengig von der Dachoberflaeche. Ein Eintrag MIT dieser Einschraenkung ist der speziellere und muss vor dem allgemeinen geprueft werden. DIN 4108-3:2018-10, 5.2.1 Absatz nach der Ausschlussliste: ueberwiegend verschattete Daecher und Daecher mit heller Oberflaeche bekommen dieselben Saettigungsdampfdruecke wie Waende."
     }
   }
 }
