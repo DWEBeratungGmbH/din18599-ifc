@@ -11,6 +11,29 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Added
 
+- **Dach-Verdunstungsperiode (18.09.2026)** — Tabelle A.3 fuehrt fuer die
+  Verdunstungsperiode drei Zeilen zum Saettigungsdampfdruck im Tauwasserbereich:
+  Waende gegen Aussenluft und Decken unter nicht ausgebauten Dachraeumen teilen
+  sich eine Zeile mit verschatteten oder hellen Daechern (5.2.1 sagt das
+  ausdruecklich), unverschattete Daecher mit dunkler Deckung oder Abdichtung haben
+  eine eigene. Im Katalog fehlte die dritte Zeile ganz. Neuer Eintrag
+  `verdunstungsperiode_dach_unverschattet_dunkel` plus das optionale Feld
+  `applies_to_roof_exposure`. Der neue Eintrag steht bewusst HINTER dem
+  allgemeinen: Konsumenten, die schlicht die erste Verdunstungsperiode nehmen,
+  treffen weiter den Wand-Fall statt still auf den guenstigeren Dachwert zu
+  springen. `moisture_conditions` auf 1.1.0.
+
+- **Anwendungsgrenzen des Periodenbilanzverfahrens (18.09.2026)** — neuer Block
+  `method_scope` in `moisture_conditions`. DIN 4108-3:2018-10, 5.2.1 zaehlt auf,
+  wofuer das Glaser-Verfahren NICHT anzuwenden ist, darunter erdberuehrte Bauteile
+  und Bauteile zu unbeheizten Nebenraeumen sowie Kellern; 5.3.1 haelt zusaetzlich
+  fest, dass es zur Beurteilung der Bauteile nach 5.3 nicht geeignet ist. Bisher
+  hatte eine Bodenplatte im Katalog schlicht keine Nachweisperiode — eine Luecke,
+  die wie ein Versehen aussah. Der Block macht daraus eine Aussage: Konsumenten
+  koennen "normativ nicht vorgesehen" von "nicht gefunden" unterscheiden und auf
+  Anhang D verweisen. Reine Struktur, keine Normzahlen; die Schwellwerte aus 5.2.1
+  (Hoehenlage, R der Innendaemmung) bleiben bewusst unmodelliert.
+
 - **ADR-032 Material-Varianten-Klassifikation (23.07.2026)** — der Material-Katalog
   bekommt vier additive, optionale Klassifikationsfelder: `family` (Picker-Leaf
   innerhalb der `category`, z. B. „Porenbeton"), `density_class` (Rohdichteklassen-
@@ -26,6 +49,47 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
   Rückwärtskompatibel: bestehende Sidecars/Seeds brechen nicht.
 
 ### Fixed
+
+- **Kellerwand gegen Erdreich rechnete zu guenstig (18.09.2026)** — der Eintrag
+  `ground_contact` in `surface_resistances` trug `heat_flow: downward` (R_si 0,17),
+  galt ueber `applies_to_element_type` aber auch fuer `wall`. Ein Eintrag bediente
+  damit zwei Waermestromrichtungen. DIN EN ISO 6946:2018-03, 6.8 macht R_si
+  ausschliesslich an der Richtung des Waermestroms fest (Tabelle 7: aufwaerts 0,10 /
+  horizontal 0,13 / abwaerts 0,17); was aussen anschliesst, entscheidet nur ueber
+  R_se. Eine erdberuehrte Wand hat horizontalen Waermestrom. Neuer Eintrag
+  `ground_contact_wall` (horizontal, R_se = 0 nach Tabelle 7 ANMERKUNG 1);
+  `ground_contact` bleibt fuer `floor`/`slab_ground`/`slab_basement`. Wirkung:
+  R_T einer Kelleraussenwand sinkt um 0,04 (m2K)/W, der U-Wert steigt entsprechend —
+  bei einer ungedaemmten Wand (R etwa 0,13) von 3,33 auf 3,84 W/(m2K).
+
+- **Wand gegen Glasvorbau wurde als Aussenbauteil gerechnet (18.09.2026)** —
+  `exterior_horizontal` fuehrte neben `exterior` auch `glass_single`,
+  `glass_double` und `glass_triple`, ein Bauteil zur unbeheizten Glaszone bekam
+  damit R_se = 0,04. DIN EN ISO 6946:2018-03, 6.7.1 sagt woertlich, dass fuer eine
+  Komponente zwischen Innenraum und unbeheiztem Raum R_si auf BEIDEN Seiten gilt,
+  und 6.10.3 ANMERKUNG 1 zaehlt Wintergaerten ausdruecklich zu den unbeheizten
+  Raeumen; R_se = 0,04 ist nach Tabelle 7 ANMERKUNG 2 ohnehin fuer v = 4 m/s
+  hergeleitet. Die Verglasungsstufe ist eine Eigenschaft der Pufferzone und wirkt
+  ueber F_x (`adjacency_types`, DIN V 18599-2 Tabelle 5 Zeilen 5 bis 7), nicht ueber
+  den Uebergangswiderstand. Die drei `glass_*`-Angrenzungen sind deshalb von
+  `exterior_horizontal` nach `internal_horizontal`, `internal_upward` und
+  `internal_downward` gewandert.
+
+  `surface_resistances` geht mit beiden Korrekturen auf 1.2.0: zwei additive
+  Schritte (neuer Eintrag, verschobene Zuordnung), kein entfernter oder
+  umbenannter Code, also Minor und nicht Major.
+
+- **Verdunstungsperiode rechnete mit Werten der Vorgaengerausgabe (18.09.2026)** —
+  `moisture_conditions` beschrieb die Verdunstungsperiode ueber theta/phi
+  (12 Grad C / 70 %, Form der Ausgabe DIN 4108-3:2001). Die Ausgabe 2018-10 gibt
+  fuer diese Periode weder Temperatur noch relative Feuchte an (Tabelle A.3,
+  Fussnote a), sondern gerundete Teildruecke — und dazu einen tabellierten
+  Saettigungsdampfdruck im Tauwasserbereich. Die Rueckrechnung aus theta/phi trifft
+  den Teildruck der Tabelle nicht. Neue, additive und optionale Felder `p_i_pa`,
+  `p_e_pa` und `p_sat_condensation_zone_pa`; wo gesetzt, haben sie Vorrang.
+  Gegenprobe ist das Normbeispiel selbst: B.4.3 und B.5.3 rechnen mit genau diesen
+  Groessen. `tools/tauwasser.py` verwendet sie, das Ergebnis der Verdunstungs-
+  periode steigt dadurch (Anhang-B-Beispiel: M_ev1 von 2,61 auf 3,11 kg/m2).
 
 - **`output.base` als `required` markiert (23.07.2026)** — die `output`-Definition
   listete `base` explizit unter `properties` neben der `patternProperties`-Index-
