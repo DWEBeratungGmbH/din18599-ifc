@@ -1,7 +1,7 @@
 {
   "$schema_ref": "https://din18599-ifc.de/schema/v4.0/catalog-envelope",
   "catalog_id": "surface_resistances",
-  "catalog_version": "1.0.0",
+  "catalog_version": "1.2.0",
   "catalog_source": "core",
   "dimension": {
     "type": "norm_edition",
@@ -9,7 +9,7 @@
   },
   "title": "Waermeuebergangswiderstaende Rsi und Rse",
   "description": "Randbedingungen der U-Wert-Berechnung, abhaengig von Waermestromrichtung und Anschlusssituation. Die Zuordnungslogik (welche adjacency_type/element_type-Kombination welchen Eintrag trifft) ist DWE-eigen und oeffentlich; die Rsi/Rse-ZAHLENWERTE stammen aus DIN EN ISO 6946 Tabelle 7 und liegen im privaten Werte-Overlay.",
-  "last_updated": "2026-07-21",
+  "last_updated": "2026-09-18",
   "norm_ref": "DIN EN ISO 6946:2018-03, Tabelle 7. Erdreichkontakt nach DIN EN ISO 13370.",
   "values_overlay": {
     "required": true,
@@ -27,10 +27,7 @@
       "rse": null,
       "norm_cell": "T7-horizontal",
       "applies_to_adjacency": [
-        "exterior",
-        "glass_single",
-        "glass_double",
-        "glass_triple"
+        "exterior"
       ],
       "applies_to_element_type": [
         "wall"
@@ -74,13 +71,16 @@
       "rsi": null,
       "rse": null,
       "norm_cell": "T7-horizontal (beidseitig)",
-      "note": "Rse entspricht dem Rsi der Gegenseite — bei Innenwaenden, Wohnungstrennwaenden und Bauteilen zu unbeheizten Raeumen grenzt auf beiden Seiten Innenluft an.",
+      "note": "Rse entspricht dem Rsi der Gegenseite — bei Innenwaenden, Wohnungstrennwaenden und Bauteilen zu unbeheizten Raeumen grenzt auf beiden Seiten Innenluft an. DIN EN ISO 6946:2018-03, 6.7.1 sagt das woertlich: fuer eine Komponente zwischen Innenraum und unbeheiztem Raum gilt Rsi auf beiden Seiten. Glasvorbauten (glass_single/double/triple) zaehlen dazu — 6.10.3 ANMERKUNG 1 nennt Wintergaerten ausdruecklich als unbeheizte Raeume. Die Verglasungsstufe aendert die Temperatur der Pufferzone und wirkt deshalb ueber Fx, nicht ueber den Uebergangswiderstand.",
       "applies_to_adjacency": [
         "unheated",
         "low_heated",
         "other_zone",
         "same_zone",
-        "attic_uninsulated"
+        "attic_uninsulated",
+        "glass_single",
+        "glass_double",
+        "glass_triple"
       ],
       "applies_to_element_type": [
         "wall"
@@ -97,12 +97,16 @@
         "unheated",
         "attic_uninsulated",
         "other_zone",
-        "same_zone"
+        "same_zone",
+        "glass_single",
+        "glass_double",
+        "glass_triple"
       ],
       "applies_to_element_type": [
         "ceiling",
         "roof"
-      ]
+      ],
+      "note": "Rsi auf beiden Seiten nach DIN EN ISO 6946:2018-03, 6.7.1. Gilt auch zum Glasvorbau hin (6.10.3 ANMERKUNG 1: Wintergaerten sind unbeheizte Raeume)."
     },
     {
       "code": "internal_downward",
@@ -116,20 +120,24 @@
         "low_heated",
         "other_zone",
         "same_zone",
-        "ground_basement_unheated"
+        "ground_basement_unheated",
+        "glass_single",
+        "glass_double",
+        "glass_triple"
       ],
       "applies_to_element_type": [
         "floor",
         "slab_basement"
-      ]
+      ],
+      "note": "Rsi auf beiden Seiten nach DIN EN ISO 6946:2018-03, 6.7.1. Gilt auch zum Glasvorbau hin (6.10.3 ANMERKUNG 1: Wintergaerten sind unbeheizte Raeume)."
     },
     {
       "code": "ground_contact",
-      "name_de": "Bauteil gegen Erdreich",
+      "name_de": "Bodenplatte / Kellerdecke gegen Erdreich, Waermestrom abwaerts",
       "heat_flow": "downward",
       "rsi": null,
       "rse": null,
-      "norm_cell": "DIN EN ISO 13370",
+      "norm_cell": "T7-abwaerts (Rse = 0 nach DIN EN ISO 13370)",
       "note": "Rse = 0: gegen Erdreich gibt es keinen aeusseren Uebergangswiderstand. ACHTUNG — der so berechnete Wert ist der Bauteil-U-Wert, NICHT der aequivalente U-Wert inklusive Erdreichwiderstand nach DIN EN ISO 13370. Fuer die Bilanz kommt der Erdreicheinfluss ueber Fx dazu.",
       "applies_to_adjacency": [
         "ground_slab",
@@ -138,7 +146,22 @@
       "applies_to_element_type": [
         "floor",
         "slab_ground",
-        "slab_basement",
+        "slab_basement"
+      ]
+    },
+    {
+      "code": "ground_contact_wall",
+      "name_de": "Wand gegen Erdreich (Kelleraussenwand), Waermestrom horizontal",
+      "heat_flow": "horizontal",
+      "rsi": null,
+      "rse": null,
+      "norm_cell": "T7-horizontal (Rse = 0 nach DIN EN ISO 13370)",
+      "note": "Erdberuehrte Wand: der Waermestrom verlaeuft HORIZONTAL, nicht abwaerts. DIN EN ISO 6946:2018-03, 6.8 macht Rsi allein an der Richtung des Waermestroms fest (Tabelle 7, Spalten aufwaerts/horizontal/abwaerts); die Frage, welcher Stoff aussen anschliesst, beeinflusst nur Rse. Rse = 0, weil Tabelle 7 ANMERKUNG 1 die Uebergangswiderstaende ausdruecklich nur fuer luftberuehrte Oberflaechen gelten laesst. Wie bei 'ground_contact' ist das Ergebnis der Bauteil-U-Wert, nicht der aequivalente U-Wert nach DIN EN ISO 13370 — der Erdreicheinfluss kommt in der Bilanz ueber Fx dazu.",
+      "applies_to_adjacency": [
+        "ground_slab",
+        "ground_basement_heated"
+      ],
+      "applies_to_element_type": [
         "wall"
       ]
     }

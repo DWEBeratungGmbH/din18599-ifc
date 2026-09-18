@@ -16,7 +16,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from u_value import berechne, lade_katalog, lade_materialien  # noqa: E402
+from u_value import (  # noqa: E402
+    berechne,
+    lade_katalog,
+    lade_materialien,
+    waehle_uebergangswiderstaende,
+)
 
 WIDERSTAENDE = lade_katalog("surface_resistances")
 
@@ -250,8 +255,66 @@ def main() -> int:
     pruefe("Altkatalog ROOF_FLAT_INSULATED_200 reproduziert", abw < 0.05,
            f"U={e.u_value} gegen 0.17 ({abw:+.1%})")
 
+    # --- 9. Randbedingungen folgen der Waermestromrichtung ----------------
+    # DIN EN ISO 6946:2018-03, 6.8 und Tabelle 7: Rsi haengt AUSSCHLIESSLICH an
+    # der Richtung des Waermestroms (aufwaerts 0,10 / horizontal 0,13 /
+    # abwaerts 0,17). Was auf der anderen Seite anschliesst, entscheidet nur
+    # ueber Rse. Eine Kellerwand gegen Erdreich hat horizontalen Waermestrom —
+    # sie darf nicht in denselben Eintrag laufen wie die Bodenplatte.
+    kellerwand = waehle_uebergangswiderstaende(
+        "ground_basement_heated", "wall", WIDERSTAENDE)
+    bodenplatte = waehle_uebergangswiderstaende(
+        "ground_slab", "slab_ground", WIDERSTAENDE)
+    pruefe("Erdreich: Wand trifft einen eigenen Eintrag",
+           kellerwand is not None and kellerwand[2] == "ground_contact_wall",
+           str(kellerwand))
+    pruefe("Erdreich: Wand bekommt Rsi horizontal (Tab. 7)",
+           kellerwand is not None and nah(kellerwand[0], 0.13),
+           str(kellerwand))
+    pruefe("Erdreich: Rse bleibt 0 (Tab. 7 ANMERKUNG 1, keine Luftberuehrung)",
+           kellerwand is not None and nah(kellerwand[1], 0.0), str(kellerwand))
+    pruefe("Erdreich: Bodenplatte bleibt bei Rsi abwaerts",
+           bodenplatte is not None and bodenplatte[2] == "ground_contact"
+           and nah(bodenplatte[0], 0.17), str(bodenplatte))
+
+    # Wirkung am Bauteil: ungedaemmte Kellerwand, 30 cm Beton lambda 2,3.
+    #   R_Schicht = 0,30/2,3 = 0,130435
+    #   vorher (Rsi 0,17): R_T = 0,300435 -> U = 3,3285
+    #   jetzt  (Rsi 0,13): R_T = 0,260435 -> U = 3,8397  (+15,4 %)
+    kw_bauteil = {"layers": [{"thickness": 0.30, "lambda": 2.3}]}
+    e_kw = berechne(kw_bauteil, materialien, WIDERSTAENDE,
+                    "ground_basement_heated", "wall")
+    pruefe("Ungedaemmte Kellerwand: U = 3,840 W/(m2K)",
+           nah(e_kw.u_value, 3.8397, 0.002), f"U={e_kw.u_value}")
+
+    # --- 10. Glasvorbau ist ein unbeheizter Raum, kein Aussenraum ---------
+    # ISO 6946:2018-03, 6.7.1: "Bei der Berechnung des Waermedurchgangs-
+    # widerstandes der Innenbauteilkomponenten (Trennwaende usw.) oder einer
+    # Komponente zwischen dem Innenraum und einem unbeheizten Raum gilt Rsi auf
+    # beiden Seiten." 6.10.3 ANMERKUNG 1 nennt Wintergaerten ausdruecklich als
+    # unbeheizte Raeume. Rse = 0,04 ist nach Tabelle 7 ANMERKUNG 2 fuer
+    # v = 4 m/s hergeleitet — diese Anstroemung gibt es hinter Glas nicht.
+    for adj in ("glass_single", "glass_double", "glass_triple"):
+        treffer = waehle_uebergangswiderstaende(adj, "wall", WIDERSTAENDE)
+        pruefe(f"Wand gegen {adj}: beidseitig Innenluft",
+               treffer is not None and treffer[2] == "internal_horizontal"
+               and nah(treffer[0], 0.13) and nah(treffer[1], 0.13),
+               str(treffer))
+    pruefe("Decke gegen Glasvorbau: Rsi aufwaerts beidseitig",
+           (lambda t: t is not None and t[2] == "internal_upward"
+            and nah(t[0], 0.10) and nah(t[1], 0.10))(
+               waehle_uebergangswiderstaende("glass_double", "ceiling",
+                                             WIDERSTAENDE)),
+           str(waehle_uebergangswiderstaende("glass_double", "ceiling",
+                                             WIDERSTAENDE)))
+    # Gegenprobe: die Aussenwand gegen Aussenluft bleibt unveraendert.
+    aussen = waehle_uebergangswiderstaende("exterior", "wall", WIDERSTAENDE)
+    pruefe("Gegenprobe: Aussenwand weiterhin 0,13 / 0,04",
+           aussen is not None and aussen[2] == "exterior_horizontal"
+           and nah(aussen[1], 0.04), str(aussen))
+
     print()
-    gesamt = 28
+    gesamt = 38
     print(f"{gesamt - fehler}/{gesamt} Pruefungen bestanden")
     return 1 if fehler else 0
 
