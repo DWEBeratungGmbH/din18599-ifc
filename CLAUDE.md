@@ -80,7 +80,10 @@ python3 scripts/build-paths.py                # Pfad-Whitelist (--check in der C
 python3 tools/test_dwe_validate.py            # Validator-Regeln
 python3 tools/test_u_value.py                 # U-Wert-Rechenkern
 bash scripts/check-catalog-values.sh --all    # Rechtsschutz: Verzeichnisse gesperrt
-python3 scripts/check-catalog-structure.py    # Rechtsschutz: keine Normwerte in core/
+python3 scripts/check-catalog-structure.py    # Rechtsschutz: keine Normwerte in core/ (Felder UND Prosa)
+python3 scripts/check-catalog-structure.py --prosa   # Zahlen mit Einheit zeigen, inkl. Ausnahmen
+python3 scripts/test-catalog-guards.py        # Selbsttest der Katalog-Waechter
+python3 scripts/test-tauwasser-guards.py      # Selbsttest: Luecke != Ausschluss != Defekt
 python3 scripts/split-catalog-values.py --dry-run   # Werte-Trennung nachvollziehen
 ```
 

@@ -166,6 +166,44 @@ def sabotage(name: str, waechter: str, datei: str, mutator, muster: str = "") ->
     mit_repo(tue)
 
 
+def gegenprobe(name: str, waechter: str, datei: str, mutator) -> None:
+    """
+    Die ANDERE Richtung: eine Aenderung, die den Waechter NICHT ausloesen darf.
+
+    Ohne sie belegt ein Waechter nur, dass er ueberhaupt ausloest — und ein
+    Waechter, der bei jedem zweiten Kommentar schreit, wird abgeschaltet und
+    schuetzt danach gar nichts. Drei der vier Fehler, die dieses Repo in seinen
+    eigenen Waechtern gefunden hat, waren nur aus dieser Richtung sichtbar.
+    """
+    def tue(repo: Path):
+        json_aendern(repo / datei, mutator)
+        rc, aus = lauf(repo, waechter)
+        melde(name, rc == 0, f"rc={rc}" + ("" if rc == 0 else f" | {aus.strip()[:220]}"))
+    mit_repo(tue)
+
+
+def text_sabotage(name: str, waechter: str, datei: str, alt: str, neu: str,
+                  muster: str = "") -> None:
+    """
+    Sabotage an einer TEXTDATEI statt an JSON — fuer den Waechter-Quelltext
+    selbst. Die Ausnahmeliste des Prosa-Guards lebt in Python, nicht im
+    Katalog; ohne diesen Weg bliebe ungeprueft, ob ihre Selbstverteidigung
+    (Ausnahme ohne Grund, Ausnahme ohne Treffer) ueberhaupt greift.
+    """
+    def tue(repo: Path):
+        p = repo / datei
+        s = p.read_text(encoding="utf-8")
+        if s.count(alt) != 1:
+            melde(name, False, f"Anker nicht eindeutig ({s.count(alt)}x)")
+            return
+        p.write_text(s.replace(alt, neu), encoding="utf-8")
+        rc, aus = lauf(repo, waechter)
+        passt = rc != 0 and (not muster or muster in aus)
+        melde(name, passt,
+              f"rc={rc}" + ("" if passt else f" | {aus.strip()[:200]}"))
+    mit_repo(tue)
+
+
 def main() -> int:
     print("--- Gegenrichtung zuerst: der saubere Baum muss gruen sein --------")
 
@@ -266,6 +304,66 @@ def main() -> int:
     sabotage("Normzahl im oeffentlichen Kern: Rsi direkt eingetragen",
              "check-catalog-structure.py",
              "catalog/core/surface_resistances.json", s_rsi_im_kern, "rsi")
+
+    print()
+    print("--- check-catalog-structure.py: Normzahlen in der PROSA ----------")
+    # Die Feld-Pruefung sieht nur Zahlenfelder. Ein Normwert, den jemand in ein
+    # note_de schreibt, ging bis zum 19.09.2026 still durch — genau so stand
+    # der tabellierte Saettigungsdampfdruck wochenlang im Fliesstext von
+    # moisture_conditions, in einer Datei unter Apache 2.0.
+
+    def s_normzahl_in_prosa(d):
+        d["entries"][0]["note_de"] += " Der Wert betraegt 4242 Pa."
+    sabotage("Normzahl mit Einheit in note_de geschmuggelt",
+             "check-catalog-structure.py",
+             "catalog/core/moisture_conditions.json", s_normzahl_in_prosa,
+             "Normzahl in Prosa")
+
+    def s_normzahl_in_name(d):
+        d["entries"][0]["name_de"] += " (R = 7,7 m2K/W)"
+    sabotage("Normzahl in name_de — nicht nur note_de wird gelesen",
+             "check-catalog-structure.py",
+             "catalog/core/surface_resistances.json", s_normzahl_in_name,
+             "Normzahl in Prosa")
+
+    def s_normzahl_in_beschreibung(d):
+        d["description"] += " Grenzwert 8,8 kg/m2."
+    sabotage("Normzahl in der Katalog-description (kein entries-Feld)",
+             "check-catalog-structure.py",
+             "catalog/core/thermal_corrections.json", s_normzahl_in_beschreibung,
+             "Normzahl in Prosa")
+
+    # DIE WICHTIGERE RICHTUNG: was KEINE Normzahl ist, darf nicht schreien.
+    # Abschnitte, Tabellen, Zeilen, Normausgaben, Katalogversionen, Datums-
+    # angaben und Zaehlungen tragen nie eine Einheit — daran haengt die ganze
+    # Trennung. Ein Waechter, der hier ausloest, waere nach einer Woche aus.
+    def g_abschnittsnummern(d):
+        d["entries"][0]["note_de"] += (
+            " Siehe Abschnitt 5.2.1 und 6.1.4.3, Tabelle A.3 Zeile 4, "
+            "Bild 2, Ausgabe 2018-10, DIN EN ISO 6946, DIN 68800-2:2022-02, "
+            "Katalogversion 1.3.0, geprueft am 19.09.2026; die Norm zaehlt "
+            "dort neun Spiegelstriche und 67 Eintraege auf, davon 2 bis 3 "
+            "strittig.")
+    gegenprobe("Gegenprobe: Abschnitte, Tabellen, Jahre, Zaehlungen -> KEIN Alarm",
+               "check-catalog-structure.py",
+               "catalog/core/moisture_conditions.json", g_abschnittsnummern)
+
+    # Selbstverteidigung der Ausnahmeliste, beide Faelle.
+    def s_ausnahme_verwaist(d):
+        for f in d["method_scope"]["explicitly_in_scope"]:
+            if f["code"] == "low_heated":
+                f["note_de"] = f["note_de"].replace("12 Grad C", "zwoelf Grad")
+    sabotage("Prosa umformuliert -> Ausnahme trifft nichts mehr (verwaist)",
+             "check-catalog-structure.py",
+             "catalog/core/moisture_conditions.json", s_ausnahme_verwaist,
+             "trifft nichts mehr")
+
+    text_sabotage("Ausnahme ohne Begruendung eingetragen",
+                  "check-catalog-structure.py",
+                  "scripts/check-catalog-structure.py",
+                  '"grund": "Teil einer Bauteilbezeichnung',
+                  '"grund": "", "_alt": "Teil einer Bauteilbezeichnung',
+                  "keine Begruendung")
 
     print()
     print(f"{'ALLE SABOTAGEN HABEN GEGRIFFEN' if fehler == 0 else str(fehler) + ' SABOTAGE(N) UNENTDECKT'}")

@@ -11,6 +11,36 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Added
 
+- **Prosa-Richtung im Rechtsschutz-Waechter (19.09.2026)** —
+  `check-catalog-structure.py` sah bisher nur Zahlen in Zahlenfeldern. Ein
+  Normwert in einem `note_de`, `name_de` oder `description` ging still durch,
+  und genau so stand der tabellierte Saettigungsdampfdruck der
+  Verdunstungsperiode ausgeschrieben im Fliesstext von `moisture_conditions` —
+  ein DIN-Tabellenwert in einer Datei unter Apache 2.0. Die Stelle ist
+  umformuliert (jetzt "die erste der drei Zeilen … die mit dem NIEDRIGEREN
+  Wert"), und der Waechter kennt die Richtung. **Trennung ueber die EINHEIT,
+  nicht ueber die Zahl:** ein Normwert ist eine physikalische Groesse und
+  traegt eine Einheit; Abschnitte, Tabellen, Zeilen, Normausgaben,
+  Katalogversionen, Datumsangaben und Zaehlungen tragen nie eine. Gemessen am
+  Ist-Bestand trifft die Regel acht Stellen im gesamten oeffentlichen Katalog
+  und keine einzige Abschnitts-, Jahres- oder Tabellennummer. Die sieben
+  legitimen stehen mit Begruendung in `PROSA_AUSNAHMEN` — eine Ausnahme ohne
+  Grund ist ein Fehler, und eine, die nichts mehr trifft, ebenfalls (sonst
+  deckt sie nach einer Umformulierung lautlos etwas anderes; genau das ist beim
+  Bau zweimal sofort passiert). Neu `--prosa` zum Anzeigen der Kandidaten.
+  Sechs neue Sabotagen in `test-catalog-guards.py`, darunter die
+  Fehlalarm-Richtung.
+
+- **`scripts/test-tauwasser-guards.py` — Selbsttest der Unterscheidung
+  (19.09.2026)** — nagelt fest, dass Katalogluecke, Normausschluss und
+  Katalogdefekt drei getrennte Zustaende bleiben. Prueft KEINE Zahlen (das tut
+  `test_tauwasser.py` am Normbeispiel aus Anhang B), sondern die
+  Fallunterscheidung — und ist deshalb wertfrei formulierbar: Wegwerf-Repo mit
+  synthetischen Overlays, laeuft ohne Normlizenz in der oeffentlichen CI. 14
+  Pruefungen, darunter zwei Gegenproben und zwei Fehlalarm-Sabotagen (Auswahl
+  findet nie einen Treffer / `passt()` sagt immer ja). Beide CI-Selbsttests
+  haengen jetzt im Workflow `catalog-guard.yml`.
+
 - **Benannte Katalogluecke statt geratener Randbedingungen (19.09.2026)** —
   `tools/tauwasser.py` unterscheidet jetzt DREI Nicht-Ergebnisse statt zwei:
   `Ergebnis.fehler` (etwas ist kaputt), der neue

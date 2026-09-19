@@ -38,6 +38,15 @@ jobs:
         # SYNTHETISCHEN Overlays -- er laeuft deshalb auch hier, ohne Normwerte.
         run: python3 scripts/test-catalog-guards.py
 
+      - name: Selbsttest der Tauwasser-Unterscheidung (Sabotagen muessen greifen)
+        # Nagelt fest, dass Katalogluecke, Normausschluss und Katalogdefekt
+        # drei getrennte Zustaende bleiben. Formuliert ohne eine einzige
+        # Normzahl und mit synthetischen Overlays -- laeuft deshalb wie der
+        # Katalog-Selbsttest ohne Normlizenz. Die wichtigste Sabotage ist die
+        # Fehlalarm-Richtung: ein Waechter, der nur nickt, ist teurer als
+        # keiner.
+        run: python3 scripts/test-tauwasser-guards.py
+
       - name: Kataloge und Validator pruefen
         run: |
           python -m pip install --quiet jsonschema
