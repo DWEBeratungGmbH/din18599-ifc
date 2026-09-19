@@ -40,8 +40,15 @@ GESCHUETZT_EXTRA = {
     "air_layers": [("unheated_attic_spaces", "entries", "r_u"),
                    ("ventilation", "entries", "value"),
                    ("standard_selection", "entries", "value")],
+    # Der dritte Eintrag ist ein PUNKTPFAD. Die Schwellwerte aus 5.2.1
+    # (Hoehenlage, R der Innendaemmung) liegen wie jede andere Normzahl im
+    # Overlay; im Kern steht nur die Struktur mit condition.value = null.
     "moisture_conditions": [("diffusion", "entries", "value"),
-                            ("assessment_limits", "entries", "value")],
+                            ("assessment_limits", "entries", "value"),
+                            ("method_scope", "further_exclusions",
+                             "condition.value"),
+                            ("method_scope", "not_applicable",
+                             "condition.value")],
     "thermal_corrections": [("fastener_factors", "entries", "value"),
                             ("inverted_roof_factors", "entries", "value"),
                             ("application_rules", "entries", "value")],
@@ -102,7 +109,10 @@ def main() -> int:
         for top, liste, feld in GESCHUETZT_EXTRA.get(kid, []):
             block = katalog.get(top) or {}
             for eintrag in block.get(liste, []):
-                wert = eintrag.get(feld)
+                # hole() statt eintrag.get(): die Schwellwerte liegen eine Ebene
+                # tiefer unter condition.value. Ein .get("condition.value") haette
+                # dort nie etwas gefunden und waere still gruen geblieben.
+                wert = hole(eintrag, feld)
                 if isinstance(wert, (int, float)):
                     befunde.append(
                         f"{pfad.name}: {top}.{liste}[{eintrag.get('code')}].{feld} "

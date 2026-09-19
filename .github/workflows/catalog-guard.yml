@@ -21,6 +21,23 @@ jobs:
       - name: Keine Normzahlenwerte im oeffentlichen Katalog
         run: python3 scripts/check-catalog-structure.py
 
+      - name: Katalog-Auswahl ist eindeutig (keine Reihenfolge-Abhaengigkeit)
+        run: python3 scripts/check-catalog-selection.py
+
+      - name: Kern und Werte-Overlay passen zusammen
+        # Laeuft hier ohne Overlay-Dateien und ueberspringt die betroffenen
+        # Kataloge ausdruecklich -- er prueft dann nur noch, dass kein Katalog
+        # ein values_overlay.required ohne expected_file traegt. Den vollen
+        # Abgleich faehrt, wer die Werte hat; den Waechter selbst prueft der
+        # naechste Schritt mit synthetischen Overlays.
+        run: python3 scripts/check-catalog-overlay.py
+
+      - name: Selbsttest der Katalog-Waechter (Sabotagen muessen greifen)
+        # Ein gruener Waechter beweist nichts, solange nicht feststeht, woran er
+        # gruen wurde. Der Selbsttest baut je Sabotage ein Wegwerf-Repo mit
+        # SYNTHETISCHEN Overlays -- er laeuft deshalb auch hier, ohne Normwerte.
+        run: python3 scripts/test-catalog-guards.py
+
       - name: Kataloge und Validator pruefen
         run: |
           python -m pip install --quiet jsonschema
@@ -32,6 +49,9 @@ jobs:
             || (echo "Generierte Kataloge/Beispiele/Pfadliste weichen vom Commit ab -- Generator laufen lassen und committen." && exit 1)
           python tools/test_dwe_validate.py
           python tools/test_u_value.py
+          python tools/test_tauwasser.py
+          python tools/test_thermal_corrections.py
+          python tools/test_ventilated_air_layers.py
 
       - name: Konsumenten-Abhaengigkeit v3.0 einfordern
         # TICKET_dweapp_cutover nennt die Datei "unantastbar" -- aber ein
@@ -130,5 +150,42 @@ jobs:
                   fehler += 1
 
           print(f"{len(dateien)} Kern-Kataloge geprueft, {fehler} Fehler")
+          sys.exit(1 if fehler else 0)
+          PY
+
+      - name: Katalog-Eintraege gegen ihr entry_schema_ref validieren
+        # Der Envelope prueft nur den Rahmen. Die Entry-Schemata lagen bis zum
+        # 19.09.2026 unvalidiert herum -- und waren bereits auseinandergelaufen:
+        # adjacency_types.schema.json versicherte, sein code-Enum sei
+        # "deckungsgleich mit dem Sidecar-Schema", kannte aber internal_unheated
+        # nicht. Ein Schema, das nie gegen echte Daten laeuft, ist Dekoration.
+        run: |
+          python - <<'PY'
+          import glob, json, sys
+          from jsonschema import Draft7Validator
+
+          ziele = [(p, "entries") for p in sorted(glob.glob("catalog/core/*.json"))]
+          ziele.append(("catalog/materials.json", "materials"))
+
+          fehler = 0
+          geprueft = 0
+          for pfad, liste in ziele:
+              katalog = json.load(open(pfad))
+              ref = katalog.get("entry_schema_ref")
+              if not ref:
+                  print(f"FEHLER: {pfad}: kein entry_schema_ref")
+                  fehler += 1
+                  continue
+              pruefer = Draft7Validator(json.load(open(ref)))
+              for eintrag in katalog.get(liste, []):
+                  geprueft += 1
+                  for problem in pruefer.iter_errors(eintrag):
+                      kennung = eintrag.get("code") or eintrag.get("id")
+                      stelle = "/".join(str(t) for t in problem.path) or "(Wurzel)"
+                      print(f"FEHLER: {pfad} [{kennung}]: {stelle}: {problem.message}")
+                      fehler += 1
+
+          print(f"{geprueft} Katalog-Eintraege gegen ihr Entry-Schema geprueft, "
+                f"{fehler} Fehler")
           sys.exit(1 if fehler else 0)
           PY
