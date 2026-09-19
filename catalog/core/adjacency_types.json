@@ -1,7 +1,7 @@
 {
   "$schema_ref": "https://din18599-ifc.de/schema/v4.0/catalog-envelope",
   "catalog_id": "adjacency_types",
-  "catalog_version": "1.0.0",
+  "catalog_version": "1.1.0",
   "catalog_source": "core",
   "dimension": {
     "type": "norm_edition",
@@ -15,7 +15,19 @@
     "required": true,
     "expected_file": "catalog/values/adjacency_types.2018-09.values.json",
     "merge_key": "code",
-    "missing_value_message": "Werte fuer 'adjacency_types' fehlen (Fx-Werte aus DIN V 18599-2 Tabelle 5/6). Overlay unter catalog/values/adjacency_types.2018-09.values.json bereitstellen — aus eigener Normlizenz oder ueber DWEapp. Ohne aufgeloeste Werte kein calc_ready."
+    "missing_value_message": "Werte fuer 'adjacency_types' fehlen (Fx-Werte aus DIN V 18599-2 Tabelle 5/6). Overlay unter catalog/values/adjacency_types.2018-09.values.json bereitstellen — aus eigener Normlizenz oder ueber DWEapp. Ohne aufgeloeste Werte kein calc_ready.",
+    "optional_placeholders": [
+      {
+        "field": "fx.value",
+        "when": {
+          "fx.method": [
+            "table",
+            "computed"
+          ]
+        },
+        "reason_de": "Bei method='table' (Erdreich, Tabelle 6) und method='computed' (Nachbarzone) gibt es keinen festen Fx. Der Platzhalter fx.value bleibt dort leer; genutzt wird fx.simplified_value bzw. fx.computation. Ohne diese Ausnahme meldete scripts/check-catalog-overlay.py vier Eintraege als unbefuellt, obwohl das ihr Normzustand ist."
+      }
+    ]
   },
   "entry_schema_ref": "schema/v4.0/catalogs/adjacency_types.schema.json",
   "entries": [
@@ -166,7 +178,8 @@
         "method": "table",
         "value": null,
         "simplified_value": null,
-        "computation": "Abhaengig von B' und Rf sowie von der Einbindetiefe"
+        "computation": "Abhaengig von B' und Rf sowie von der Einbindetiefe",
+        "note": "BENANNTE LUECKE (19.09.2026): Zeile 11 lautet woertlich 'Waende und Boeden beheizter Kellerraeume gegen Erdreich'. Eine erdueberschuettete DECKE ueber dem beheizten Keller steht dort nicht — Tabelle 6 fuehrt fuer sie keine Zeile. Die U-Wert-Randbedingung fuer diesen Fall ist dagegen belegt und seit 19.09.2026 im Katalog: surface_resistances.ground_contact_upward nach 6.1.4.3 (Waermestrom nach oben, Rse = 0). Fx bleibt hier offen und ist vom Aufrufer zu entscheiden; ein stillschweigendes Uebernehmen des Boden-Werts waere geraten."
       },
       "measurement_reference": "outer",
       "space_b_required": false,

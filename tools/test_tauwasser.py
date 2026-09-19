@@ -419,6 +419,108 @@ def main() -> int:
            and erg_dachdecke.m_c_gesamt > 0.0,
            f"code={erg_dachdecke.nicht_anwendbar_code} M_c={erg_dachdecke.m_c_gesamt:.3f}")
 
+    # Zweite Gegenprobe (19.09.2026): der niedrig beheizte Raum. 5.2.1 nennt
+    # "unbeheizt, unter 20 Grad C GEKUEHLT" und "unbeheizte NEBENRAEUME sowie
+    # Keller". Ein Raum mit 12 bis 19 Grad C (DIN V 18599-2 Tab. 5 Z. 4, z.B.
+    # Treppenhaus) ist beheizt und wird nicht gekuehlt — keiner der beiden
+    # Spiegelstriche trifft ihn. Er stand trotzdem im Filter und wurde
+    # weggeschnitten.
+    erg_low = berechne(fall_b, materialien={}, element_type="wall",
+                       adjacency_type="low_heated")
+    pruefe("5.2.1 Gegenprobe: niedrig beheizter Raum wird NICHT weggefiltert",
+           erg_low.nicht_anwendbar_code is None and erg_low.m_c_gesamt > 0.0,
+           f"code={erg_low.nicht_anwendbar_code} M_c={erg_low.m_c_gesamt:.3f}")
+    # Er trifft dabei keine eigene Zeile aus Tabelle A.3 — das ist die benannte
+    # Katalogluecke. Der Rueckfall muss der ALLGEMEINSTE Eintrag sein, nicht der
+    # erste in Dateireihenfolge.
+    if kw.ok:
+        _, v_low = waehle_perioden(kw, "wall", "low_heated", None)
+        pruefe("Rueckfall ohne Treffer: allgemeinster Eintrag, nicht erster",
+               v_low.code == "verdunstungsperiode_standard", v_low.code)
+
+    # Gegenrichtung zur Gegenprobe: floor_suspended BLEIBT ausgeschlossen. Die
+    # Decke gegen einen beluefteten Kriechkeller ist ein Bauteil zu einem
+    # unbeheizten Keller (Spiegelstrich 4) und wird von Tabelle A.3 nicht
+    # genannt. Dass sie in surface_resistances unter exterior_downward liegt,
+    # traegt fuer DIN 4108-3 nichts bei.
+    erg_kriech = berechne(fall_b, materialien={}, element_type="floor",
+                          adjacency_type="floor_suspended")
+    pruefe("5.2.1: Decke gegen beluefteten Kriechkeller bleibt ausgeschlossen",
+           erg_kriech.nicht_anwendbar_code
+           == "zu_unbeheizten_nebenraeumen_und_kellern",
+           str(erg_kriech.nicht_anwendbar_code))
+
+    # --- 14b. Anwendungsgrenzen mit Schwellwert (5.2.1) -------------------
+    # Zwei Spiegelstriche haengen an Zahlen statt an der Bauteilsituation:
+    # die Hoehenlage und die Innendaemmung auf einschaligen Aussenwaenden.
+    # Beide waren bis zum 19.09.2026 gar nicht modelliert — ausgerechnet der
+    # zweite ist der haeufigste Anlass, ueberhaupt einen Glaser zu rechnen.
+    hoch = berechne(fall_b, materialien={}, element_type="wall",
+                    adjacency_type="exterior",
+                    kontext={"site_altitude_m": 1200})
+    pruefe("5.2.1 Schwellwert: Gebaeude in grosser Hoehe -> nicht anzuwenden",
+           hoch.nicht_anwendbar_code == "hoehenlage",
+           str(hoch.nicht_anwendbar_code))
+    tief = berechne(fall_b, materialien={}, element_type="wall",
+                    adjacency_type="exterior",
+                    kontext={"site_altitude_m": 120})
+    pruefe("5.2.1 Schwellwert Gegenprobe: Tieflage bleibt rechenbar",
+           tief.nicht_anwendbar_code is None and tief.m_c_gesamt > 0.0,
+           f"code={tief.nicht_anwendbar_code}")
+    pruefe("5.2.1 Schwellwert: erledigter Fall erzeugt keine offene Frage",
+           not any("hoehenlage" in o for o in tief.offene_anwendungsgrenzen),
+           str(tief.offene_anwendungsgrenzen))
+
+    # Innendaemmung: drei Teilbedingungen, davon eine bewusst nicht modelliert.
+    voll = berechne(fall_b, materialien={}, element_type="wall",
+                    adjacency_type="exterior",
+                    kontext={"site_altitude_m": 120,
+                             "interior_insulation_r": 1.4,
+                             "wall_construction": "single_leaf",
+                             "interior_insulation_hygric": "sorptive_capillary"})
+    pruefe("5.2.1 Schwellwert: Innendaemmung ueber Grenzwert, einschalig, "
+           "sorptiv -> nicht anzuwenden",
+           voll.nicht_anwendbar_code == "innendaemmung_sorptiv_kapillar",
+           str(voll.nicht_anwendbar_code))
+    duenn = berechne(fall_b, materialien={}, element_type="wall",
+                     adjacency_type="exterior",
+                     kontext={"site_altitude_m": 120,
+                              "interior_insulation_r": 0.4,
+                              "wall_construction": "single_leaf",
+                              "interior_insulation_hygric": "sorptive_capillary"})
+    pruefe("5.2.1 Schwellwert Gegenprobe: unterhalb des R-Grenzwerts rechenbar",
+           duenn.nicht_anwendbar_code is None, str(duenn.nicht_anwendbar_code))
+    zweischalig = berechne(fall_b, materialien={}, element_type="wall",
+                           adjacency_type="exterior",
+                           kontext={"site_altitude_m": 120,
+                                    "interior_insulation_r": 1.4,
+                                    "wall_construction": "cavity",
+                                    "interior_insulation_hygric":
+                                        "sorptive_capillary"})
+    pruefe("5.2.1 Schwellwert Gegenprobe: nicht einschalig -> kein Ausschluss",
+           zweischalig.nicht_anwendbar_code is None,
+           str(zweischalig.nicht_anwendbar_code))
+
+    # DIE WICHTIGE RICHTUNG: fehlt die nicht modellierbare Angabe, darf weder
+    # ausgeschlossen NOCH stillschweigend durchgewunken werden.
+    offen = berechne(fall_b, materialien={}, element_type="wall",
+                     adjacency_type="exterior",
+                     kontext={"site_altitude_m": 120,
+                              "interior_insulation_r": 1.4,
+                              "wall_construction": "single_leaf"})
+    pruefe("5.2.1 Schwellwert: unbekannte Sorptivitaet wird nicht geraten",
+           offen.nicht_anwendbar_code is None, str(offen.nicht_anwendbar_code))
+    pruefe("5.2.1 Schwellwert: die offene Frage wird benannt",
+           any("innendaemmung_sorptiv_kapillar" in o
+               and "interior_insulation_hygric" in o
+               for o in offen.offene_anwendungsgrenzen),
+           str(offen.offene_anwendungsgrenzen))
+    # Und sie taucht NICHT bei jedem beliebigen Bauteil auf — sonst waere sie
+    # Rauschen statt Hinweis.
+    pruefe("5.2.1 Schwellwert: ohne Anlass keine offene Frage",
+           erg_dachdecke.offene_anwendungsgrenzen == [],
+           str(erg_dachdecke.offene_anwendungsgrenzen))
+
     # --- 15. Verdunstungsperiode: Wand gegen dunkles Dach ------------------
     # Tabelle A.3 fuehrt drei Zeilen zum Saettigungsdampfdruck im
     # Tauwasserbereich. Waende, Decken unter nicht ausgebauten Dachraeumen und
@@ -429,7 +531,8 @@ def main() -> int:
         _, v_dach_hell = waehle_perioden(kw, "roof", "exterior",
                                          "shaded_or_light_covering")
         _, v_dach_dunkel = waehle_perioden(kw, "roof", "exterior",
-                                           "unshaded_dark_covering")
+                                           "unshaded_dark_covering",
+                                           "habitable")
         pruefe("Tab. A.3: Wand bekommt die allgemeine Verdunstungsperiode",
                v_wand.code == "verdunstungsperiode_standard", v_wand.code)
         pruefe("Tab. A.3, 5.2.1: verschattetes/helles Dach rechnet wie die Wand",
@@ -453,13 +556,38 @@ def main() -> int:
                             adjacency_type="exterior")
         erg_dach = berechne(ANHANG_B, materialien={}, element_type="roof",
                             adjacency_type="exterior",
-                            roof_exposure="unshaded_dark_covering")
+                            roof_exposure="unshaded_dark_covering",
+                            room_occupancy="habitable")
         pruefe("Dunkles Dach gibt mehr ab als dieselbe Wand",
                erg_dach.m_ev_gesamt > erg_wand.m_ev_gesamt,
                f"{erg_dach.m_ev_gesamt:.3f} gegen {erg_wand.m_ev_gesamt:.3f}")
         pruefe("Tauperiode bleibt davon unberuehrt",
                nah(erg_dach.m_c_gesamt, erg_wand.m_c_gesamt, 1e-9),
                f"{erg_dach.m_c_gesamt:.4f}")
+
+        # --- 15b. Halbsatz "die Aufenthaltsraeume gegen Aussenluft
+        # abschliessen" aus Tabelle A.3. Ohne ihn bekaeme ein dunkles Flachdach
+        # ueber einem Lager den hoeheren Saettigungsdampfdruck und damit eine zu
+        # grosse Verdunstungsmasse — der Nachweis bestuende zu leicht. Beide
+        # Richtungen pruefen: der Rueckfall muss greifen, wenn die Nutzung
+        # ausdruecklich KEIN Aufenthaltsraum ist UND wenn sie unbekannt ist.
+        _, v_dach_lager = waehle_perioden(kw, "roof", "exterior",
+                                          "unshaded_dark_covering",
+                                          "non_habitable")
+        pruefe("Tab. A.3: dunkles Dach ueber Nicht-Aufenthaltsraum faellt "
+               "auf den Wand-Wert zurueck",
+               v_dach_lager.code == "verdunstungsperiode_standard",
+               v_dach_lager.code)
+        _, v_dach_unbekannt = waehle_perioden(kw, "roof", "exterior",
+                                              "unshaded_dark_covering", None)
+        pruefe("Tab. A.3: unbekannte Nutzung -> sicherer Wert, nicht geraten",
+               v_dach_unbekannt.code == "verdunstungsperiode_standard",
+               v_dach_unbekannt.code)
+        pruefe("Tab. A.3: der Rueckfall ist der NIEDRIGERE p_sat",
+               v_dach_unbekannt.p_sat_condensation_zone_pa
+               < v_dach_dunkel.p_sat_condensation_zone_pa,
+               f"{v_dach_unbekannt.p_sat_condensation_zone_pa} gegen "
+               f"{v_dach_dunkel.p_sat_condensation_zone_pa}")
 
     print()
     print(f"{'ALLE TESTS BESTANDEN' if fehler == 0 else str(fehler) + ' TEST(S) FEHLGESCHLAGEN'}")

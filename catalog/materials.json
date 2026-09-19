@@ -5076,6 +5076,12 @@
     "expected_file": "catalog/values/materials.values.json",
     "merge_key": "id",
     "missing_value_message": "Werte fuer 'materials' fehlen (Bemessungswerte aus DIN 4108-4 Tabelle 1 ff.). Overlay unter catalog/values/materials.values.json bereitstellen — aus eigener Normlizenz oder ueber DWEapp. Ohne aufgeloeste Werte kein calc_ready.",
+    "optional_placeholders": [
+      {
+        "field": "mu_wet",
+        "reason_de": "Zweiter mu-Wert (Wet-Cup) nach ADR-032. DIN 4108-4 und DIN EN ISO 10456 geben das Wertepaar nicht fuer jeden Stoff an; wo nur ein mu vorliegt, bleibt mu_wet null und das Rechenverfahren nutzt mu. Stand 19.09.2026 tragen 250 von 292 Eintraegen einen Overlay-Wert. Ob die uebrigen 42 wirklich keinen haben oder nur noch nicht gepflegt sind, ist eine INHALTLICHE Frage und gehoert zur Rolle energiekatalog — der Strukturguard kann sie nicht entscheiden und behauptet deshalb nichts."
+      }
+    ],
     "merge_list": "materials"
   },
   "entry_schema_ref": "schema/v4.0/catalogs/materials.schema.json"

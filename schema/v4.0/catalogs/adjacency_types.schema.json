@@ -28,9 +28,10 @@
         "floor_suspended",
         "other_zone",
         "same_zone",
-        "adjacent_building"
+        "adjacent_building",
+        "internal_unheated"
       ],
-      "description": "Deckungsgleich mit dem adjacency_type-Enum im Sidecar-Schema"
+      "description": "Deckungsgleich mit dem adjacency_type-Enum im Sidecar-Schema. 'internal_unheated' fehlte hier bis 19.09.2026, obwohl der Katalog den Eintrag seit dem 22.07.2026 fuehrt und das Sidecar-Schema ihn kennt — die Zusicherung der Deckungsgleichheit stimmte nicht. Aufgefallen ist es erst, als die Entry-Schemata ueberhaupt gegen die Kataloge validiert wurden (CI-Schritt seit 19.09.2026)."
     },
     "name_de": {
       "type": "string"

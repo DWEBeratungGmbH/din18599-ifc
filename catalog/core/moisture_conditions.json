@@ -1,7 +1,7 @@
 {
   "$schema_ref": "https://din18599-ifc.de/schema/v4.0/catalog-envelope",
   "catalog_id": "moisture_conditions",
-  "catalog_version": "1.1.0",
+  "catalog_version": "1.2.0",
   "catalog_source": "core",
   "dimension": {
     "type": "norm_edition",
@@ -18,6 +18,19 @@
     "missing_value_message": "Werte fuer 'moisture_conditions' fehlen (Klimarandbedingungen aus DIN 4108-3 Tabelle A.3, delta_0 aus C.2.4, Grenzwerte aus 5.2.2/5.3). Overlay unter catalog/values/moisture_conditions.2018-10.values.json bereitstellen — aus eigener Normlizenz oder ueber DWEapp. Ohne aufgeloeste Werte kein Tauwassernachweis."
   },
   "entry_schema_ref": "schema/v4.0/catalogs/moisture_conditions.schema.json",
+  "selection": {
+    "strategy": "most_specific",
+    "group_by": "period",
+    "axes": [
+      "applies_to_element_type",
+      "applies_to_adjacency",
+      "applies_to_roof_exposure",
+      "applies_to_room_occupancy"
+    ],
+    "tie_breaker": "none",
+    "description": "VERBINDLICHE Auswahlregel fuer entries[]. Innerhalb einer Periode (group_by) gewinnt der Eintrag mit den MEISTEN erfuellten applies_to_*-Einschraenkungen. Eine leere oder fehlende Liste heisst 'keine Einschraenkung'. Fordert ein Eintrag eine Eigenschaft, die der Aufrufer nicht kennt, passt er NICHT — dann greift der allgemeinere. Die Reihenfolge der Eintraege in entries[] ist BEDEUTUNGSLOS; ein Konsument, der den ersten Treffer nimmt, implementiert diesen Katalog falsch.",
+    "note_de": "tie_breaker='none' ist Absicht: zwei Eintraege derselben Periode duerfen bei gleicher Spezifitaet nicht gleichzeitig passen. Ein solcher Gleichstand ist ein Katalogfehler, kein Auswahlproblem — scripts/check-catalog-selection.py laesst ihn nicht durch. Frueher stand die Auswahlregel nur als Prosa-Hinweis im note_de des Dach-Eintrags ('steht bewusst hinter dem allgemeinen'); das war eine Invariante, die niemand pruefen konnte, und alphabetisch sortiert kehrte sie sich sogar um."
+  },
   "entries": [
     {
       "code": "tauperiode_standard",
@@ -59,7 +72,7 @@
       "rsi": null,
       "rse": null,
       "norm_cell": "T-A.3-Verdunstungsperiode",
-      "note_de": "Juni bis August. Tabelle A.3 gibt fuer diese Periode NUR Teildruecke vor (Fussnote a): p_i = p_e, und dazu einen tabellierten Saettigungsdampfdruck im Tauwasserbereich. Die daneben stehenden theta/phi stammen aus der Vorgaenger-ausgabe DIN 4108-3:2001 und sind mit den Teildruecken der Ausgabe 2018-10 nicht deckungsgleich — p_i_pa/p_e_pa haben deshalb Vorrang. Weil innen und aussen derselbe Teildruck anliegt, ist der Saettigungsdruck in allen Tauebenen gleich gross (Voraussetzung von A.14 bis A.26). Verschattete Daecher und Daecher mit heller Deckung oder Abdichtung fallen nach 5.2.1 ausdruecklich unter DIESEN Eintrag, nicht unter den Dach-Eintrag.",
+      "note_de": "Juni bis August. Tabelle A.3 gibt fuer diese Periode NUR Teildruecke vor (Fussnote a): p_i = p_e, und dazu einen tabellierten Saettigungsdampfdruck im Tauwasserbereich. Die daneben stehenden theta/phi stammen aus der Vorgaenger-ausgabe DIN 4108-3:2001 und sind mit den Teildruecken der Ausgabe 2018-10 nicht deckungsgleich — p_i_pa/p_e_pa haben deshalb Vorrang. Weil innen und aussen derselbe Teildruck anliegt, ist der Saettigungsdruck in allen Tauebenen gleich gross (Voraussetzung von A.14 bis A.26). Verschattete Daecher und Daecher mit heller Deckung oder Abdichtung fallen nach 5.2.1 ausdruecklich unter DIESEN Eintrag, nicht unter den Dach-Eintrag. BENANNTE LUECKE: Tabelle A.3 formuliert die 1700-Pa-Zeile fuer 'Waende, die Aufenthaltsraeume gegen Aussenluft abschliessen; Decken unter nicht ausgebauten Dachraeumen'. Eine Wand vor einem Nicht-Aufenthaltsraum steht dort woertlich nicht. Dieser Eintrag traegt trotzdem KEINE applies_to_room_occupancy-Einschraenkung: er ist der niedrigere der beiden Saettigungsdampfdruecke und damit der sichere Rueckfall. Die Ausweitung ueber den Wortlaut hinaus ist bewusst und geht in die konservative Richtung.",
       "applies_to_element_type": [
         "wall",
         "roof",
@@ -85,7 +98,7 @@
       "rsi": null,
       "rse": null,
       "norm_cell": "T-A.3-Verdunstungsperiode-Dach-unverschattet-dunkel",
-      "note_de": "Tabelle A.3 fuehrt fuer die Verdunstungsperiode drei Zeilen zum Saettigungsdampfdruck im Tauwasserbereich. Die dritte — unverschattete Daecher mit dunklen Deckungen oder Abdichtungen, die Aufenthaltsraeume gegen Aussenluft abschliessen — traegt einen HOEHEREN Wert als die Wand-Zeile; das dunkle Dach heizt sich in der Verdunstungsperiode staerker auf und kann mehr abgeben. Teildruecke, Dauer und Uebergangswiderstaende sind dieselben wie bei 'verdunstungsperiode_standard'; der Unterschied liegt allein in p_sat_condensation_zone_pa. ACHTUNG Auswahl: dieser Eintrag ist der speziellere und muss VOR 'verdunstungsperiode_standard' geprueft werden. Er steht hier trotzdem hinter ihm, damit Konsumenten, die schlicht die erste Verdunstungsperiode nehmen, weiter den Wand-Fall treffen und nicht stillschweigend auf den guenstigeren Dachwert springen.",
+      "note_de": "Tabelle A.3 fuehrt fuer die Verdunstungsperiode drei Zeilen zum Saettigungsdampfdruck im Tauwasserbereich. Die dritte lautet woertlich: 'Unverschattete Daecher mit dunklen Deckungen/Abdichtungen, die Aufenthaltsraeume gegen Aussenluft abschliessen.' Sie traegt einen HOEHEREN Wert als die Wand-Zeile; das dunkle Dach heizt sich in der Verdunstungsperiode staerker auf und kann mehr abgeben. Teildruecke, Dauer und Uebergangswiderstaende sind dieselben wie bei 'verdunstungsperiode_standard'; der Unterschied liegt allein in p_sat_condensation_zone_pa. AUSWAHL: nicht ueber die Reihenfolge, sondern ueber selection.strategy='most_specific' — dieser Eintrag traegt drei Einschraenkungen und gewinnt damit gegen den allgemeinen Eintrag mit zwei. Die Reihenfolge in entries[] ist bedeutungslos. HALBSATZ 'die Aufenthaltsraeume gegen Aussenluft abschliessen': er ist ueber applies_to_room_occupancy modelliert. Ein dunkles unverschattetes Dach ueber einem Lager oder einer unbeheizten Garage ist damit NICHT von dieser Zeile erfasst und faellt auf den niedrigeren Wand-Wert zurueck — dieselbe Richtung, die auch gilt, wenn der Aufrufer die Nutzung gar nicht angibt. Das ist die sichere Seite: der hoehere Saettigungsdampfdruck erlaubt mehr Verdunstung und wuerde einen Nachweis zu leicht bestehen lassen.",
       "applies_to_element_type": [
         "roof"
       ],
@@ -94,6 +107,9 @@
       ],
       "applies_to_roof_exposure": [
         "unshaded_dark_covering"
+      ],
+      "applies_to_room_occupancy": [
+        "habitable"
       ]
     }
   ],
@@ -136,7 +152,7 @@
     ]
   },
   "method_scope": {
-    "description": "Anwendungsgrenzen des Periodenbilanzverfahrens nach DIN 4108-3:2018-10, Abschnitt 5.2.1. Die Norm zaehlt dort abschliessend auf, wofuer das Glaser-Verfahren NICHT anzuwenden ist, und verweist fuer diese Faelle auf Anhang D (hygrothermische Simulation, z.B. nach DIN EN 15026). Der Block ist reine Struktur — er traegt keine Normzahlen. WARUM ER EXISTIERT: ohne ihn hat ein erdberuehrtes Bauteil im Katalog schlicht keine Nachweisperiode, und ein Konsument kann 'normativ nicht vorgesehen' nicht von 'Katalogluecke' unterscheiden. Eine Luecke sieht wie ein Versehen aus; dieser Block sagt ausdruecklich, dass es keins ist.",
+    "description": "Anwendungsgrenzen des Periodenbilanzverfahrens nach DIN 4108-3:2018-10, Abschnitt 5.2.1. Die Norm zaehlt dort abschliessend auf, wofuer das Glaser-Verfahren NICHT anzuwenden ist, und verweist fuer diese Faelle auf Anhang D (hygrothermische Simulation, z.B. nach DIN EN 15026). WARUM ER EXISTIERT: ohne ihn hat ein erdberuehrtes Bauteil im Katalog schlicht keine Nachweisperiode, und ein Konsument kann 'normativ nicht vorgesehen' nicht von 'Katalogluecke' unterscheiden. Eine Luecke sieht wie ein Versehen aus; dieser Block sagt ausdruecklich, dass es keins ist. DREI LISTEN: 'not_applicable' sind die Ausschluesse, die allein aus element_type und adjacency_type folgen — sie greifen ohne Zutun des Aufrufers. 'further_exclusions' sind die uebrigen Spiegelstriche aus 5.2.1; zwei davon tragen seit 19.09.2026 eine auswertbare 'condition' und brauchen dafuer Angaben, die nur der Aufrufer hat (Hoehenlage, Innendaemmung). 'explicitly_in_scope' haelt Faelle fest, die aussehen wie ein Ausschluss, aber keiner sind — die Gegenprobe zum Filter. STRUKTUR UND ZAHL GETRENNT wie ueberall im Katalog: die Schwellwerte in condition.value sind null und kommen aus dem privaten Werte-Overlay; Feldname, Vergleichsoperator, Einheit und Herkunft stehen hier oeffentlich.",
     "referral": "DIN 4108-3:2018-10, Anhang D",
     "not_applicable": [
       {
@@ -172,7 +188,6 @@
         ],
         "applies_to_adjacency": [
           "unheated",
-          "low_heated",
           "internal_unheated",
           "ground_basement_unheated",
           "floor_suspended",
@@ -180,7 +195,18 @@
           "glass_double",
           "glass_triple"
         ],
-        "note_de": "5.2.1 Spiegelstrich 4. Die Kellerdecke ueber einem unbeheizten Keller faellt hierunter, ebenso Bauteile zu einem unbeheizten Glasvorbau — 5.2.1 Spiegelstrich 1 schliesst Konstruktionen unbeheizter Raeume ohnehin aus. NICHT hierunter faellt die Decke unter einem nicht ausgebauten Dachraum: Tabelle A.3 nennt sie ausdruecklich als Anwendungsfall, weil der belueftete Dachraum rechnerisch auf Aussenklima liegt (adjacency 'attic_uninsulated')."
+        "note_de": "5.2.1 Spiegelstrich 4, Wortlaut: 'Bauteilen zu unbeheizten Nebenraeumen sowie Kellern'. Die Kellerdecke ueber einem unbeheizten Keller faellt hierunter, ebenso Bauteile zu einem unbeheizten Glasvorbau — 5.2.1 Spiegelstrich 1 schliesst Konstruktionen unbeheizter Raeume ohnehin aus. ABGRENZUNG attic_uninsulated (Gegenprobe, seit 19.09.2026 richtig begruendet): die Decke unter einem nicht ausgebauten Dachraum bleibt IM Verfahren, weil Tabelle A.3 und 5.2.2 c) sie woertlich nennen ('Decken unter nicht ausgebauten Dachraeumen') — NICHT, weil sie rechnerisch auf Aussenklima laege. Dieses fruehere Argument war falsch: in surface_resistances liegt attic_uninsulated in den internal_*-Eintraegen mit Rsi auf beiden Seiten, und fuer den Tauwassernachweis sind die Uebergangswiderstaende nach A.2.2 ohnehin in allen vier Faellen 0,25/0,04. Massgeblich ist allein, ob DIN 4108-3 den Fall benennt. ABGRENZUNG floor_suspended: bleibt ausgeschlossen. 'Decke gegen beluefteten Kriechkeller' ist ein Bauteil zu einem unbeheizten Keller und damit unmittelbar Spiegelstrich 4; DIN V 18599-2 Tabelle 6 fuehrt sie in Zeile 21 unter den Bauteilen des unteren Gebaeudeabschlusses. Tabelle A.3 und 5.2.2 c) nennen sie nicht. Dass sie in surface_resistances unter 'exterior_downward' mit Rse = 0,04 steht, traegt hier NICHT: die U-Wert-Randbedingung nach DIN EN ISO 6946 entscheidet nicht ueber den Geltungsbereich von DIN 4108-3 (siehe dort den offenen Punkt im note-Feld)."
+      }
+    ],
+    "explicitly_in_scope": [
+      {
+        "code": "low_heated",
+        "name_de": "Bauteile zu niedrig beheizten Raeumen (12 bis 19 Grad C, z.B. Treppenhaeuser)",
+        "norm_cell": "5.2.1",
+        "applies_to_adjacency": [
+          "low_heated"
+        ],
+        "note_de": "STAND 19.09.2026 KORRIGIERT: low_heated stand bis dahin in not_applicable und wurde damit weggefiltert. 5.2.1 traegt das nicht. Die beiden in Frage kommenden Spiegelstriche lauten woertlich 'Konstruktionen von Raeumen, die unbeheizt, unter 20 Grad C GEKUEHLT oder mit hoher Feuchtelast beaufschlagt sind' und 'Bauteilen zu unbeheizten NEBENRAEUMEN sowie Kellern'. Ein niedrig beheizter Raum ist nach DIN V 18599-2 Tabelle 5 Zeile 4 definiert als 'Raum mit Innentemperaturen zwischen 12 Grad C und 19 Grad C, z.B. Treppenhaus' — er ist beheizt, nicht unbeheizt, und er wird nicht gekuehlt. Keiner der beiden Spiegelstriche greift. Der eigene Katalog bestaetigt das: adjacency_types fuehrt low_heated mit einem eigenen Fx und behandelt ihn damit als beheizt. BENANNTE LUECKE: Tabelle A.3 gibt fuer diesen Fall keine eigenen Klimarandbedingungen, und 5.2.2 c) nennt das Massenkriterium nur fuer Daecher und Waende gegen Aussenluft sowie Decken unter nicht ausgebauten Dachraeumen. Ein Bauteil zu einem niedrig beheizten Raum trifft deshalb ueber selection den allgemeinen Wand-Eintrag, und das Massenkriterium wird nicht angewendet. Das ist eine KATALOGLUECKE (die Norm schweigt), ausdruecklich KEIN Ausschluss (die Norm verbietet)."
       }
     ],
     "further_exclusions": [
@@ -193,7 +219,17 @@
         "code": "hoehenlage",
         "name_de": "Gebaeude oberhalb der in 5.2.1 genannten Hoehenlage",
         "norm_cell": "5.2.1",
-        "note_de": "Der Schwellwert ist eine Normzahl und steht deshalb nicht hier. Die Bedingung ist nicht aus element_type oder adjacency ableitbar — sie braucht den Standort."
+        "note_de": "5.2.1 Spiegelstrich 2: 'Konstruktionen von Gebaeuden, die in einer Hoehe von ueber <Schwellwert> liegen'. Die Bedingung ist nicht aus element_type oder adjacency ableitbar — sie braucht den Gebaeudestandort und ist deshalb eine Aufrufer-Angabe. Der Schwellwert selbst ist eine Normzahl und liegt wie jede andere im privaten Werte-Overlay; die STRUKTUR (Feldname, Vergleich, Einheit, Bezug) steht hier.",
+        "condition": {
+          "input_field": "site_altitude_m",
+          "operator": "gt",
+          "value": null,
+          "unit": "m ueber NN",
+          "source": "caller",
+          "source_hint": "Gebaeudestandort — im Sidecar building.location, nicht aus dem Bauteil ableitbar",
+          "on_unknown": "warn",
+          "machine_decidable": true
+        }
       },
       {
         "code": "begruente_bekieste_und_belegte_daecher",
@@ -204,7 +240,37 @@
         "code": "innendaemmung_sorptiv_kapillar",
         "name_de": "Innendaemmung mit ausgepraegten sorptiven und kapillaren Eigenschaften oberhalb des in 5.2.1 genannten Waermedurchlasswiderstands auf einschaligen Aussenwaenden",
         "norm_cell": "5.2.1",
-        "note_de": "Der R-Schwellwert ist eine Normzahl und steht deshalb nicht hier."
+        "note_de": "5.2.1 Spiegelstrich 6. Der Fall ist WICHTIG, nicht exotisch: die innengedaemmte einschalige Aussenwand ist der haeufigste Anlass, ueberhaupt einen Glaser zu rechnen, und das Normbeispiel in Anhang B ist selbst eine Innendaemmung. Ein Anwendungsgrenzen-Block, der erdberuehrte Bauteile filtert und diesen Fall durchlaesst, filtert am Bedarf vorbei. Die Ausschlussbedingung ist eine UND-Verknuepfung aus drei Teilen; nur zwei davon sind maschinell entscheidbar. condition traegt den entscheidbaren Kern (R der Innendaemmschicht ueber dem Schwellwert), additional_conditions die beiden weiteren Teile — ausdruecklich mit der Angabe, welcher davon geraten werden muesste. Er wird NICHT geraten: fehlt die Angabe, meldet der Nachweis die offene Frage, statt sie in eine Richtung zu entscheiden.",
+        "condition": {
+          "input_field": "interior_insulation_r",
+          "operator": "gt",
+          "value": null,
+          "unit": "m2K/W",
+          "source": "caller",
+          "source_hint": "Waermedurchlasswiderstand der raumseitigen Daemmschicht. Aus dem Schichtaufbau berechenbar, sobald bekannt ist, WELCHE Schicht die Innendaemmung ist — das steht im Aufbau nicht drin und ist deshalb Aufrufer-Angabe.",
+          "on_unknown": "warn",
+          "machine_decidable": true
+        },
+        "additional_conditions": [
+          {
+            "input_field": "wall_construction",
+            "operator": "eq",
+            "expected": "single_leaf",
+            "source": "caller",
+            "on_unknown": "warn",
+            "machine_decidable": true,
+            "note_de": "'auf einschaligen Aussenwaenden'. Die Einschaligkeit ist eine Eigenschaft der Bestandswand und steht in der Schichtliste nicht als solche — sie kommt aus der Aufnahme."
+          },
+          {
+            "input_field": "interior_insulation_hygric",
+            "operator": "eq",
+            "expected": "sorptive_capillary",
+            "source": "caller",
+            "on_unknown": "warn",
+            "machine_decidable": false,
+            "note_de": "BENANNTE LUECKE, bewusst nicht modelliert. 'ausgepraegte sorptive und kapillare Eigenschaften' ist in DIN 4108-3 nicht mit einem Grenzwert hinterlegt. Der einzige Zahlenwert der Norm in dieser Naehe ist der Wasseraufnahmekoeffizient aus 5.2.2 ANMERKUNG 1 (assessment_limits.w_capillary_threshold) — der trennt aber 'kapillar wasseraufnahmefaehig' von 'nicht kapillar wasseraufnahmefaehig' und bewertet Beruehrungsflaechen im Nachweis; er ist NICHT der Schwellwert fuer 'ausgepraegt sorptiv UND kapillar' im Sinne von 5.2.1, und ihn dafuer zu verwenden waere eine stille Annahme. Sorptivitaet (Feuchtespeicherfunktion) ist im Materialkatalog ueberhaupt nicht gefuehrt. Diese Teilbedingung bleibt deshalb eine reine Aufrufer-Angabe: der Planer entscheidet sie, der Katalog fragt sie nur ab."
+          }
+        ]
       },
       {
         "code": "austrocknungsverhalten",

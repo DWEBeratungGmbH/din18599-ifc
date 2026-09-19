@@ -53,10 +53,17 @@ def main() -> int:
         return 0
 
     fehler = 0
+    gesamt = 0
     materialien = lade_materialien()
 
     def pruefe(name: str, bedingung: bool, detail: str = "") -> None:
-        nonlocal fehler
+        # gesamt wird MITGEZAEHLT, nicht am Ende hingeschrieben. Bis zum
+        # 19.09.2026 stand dort die feste Zahl 38 — drei neue Pruefungen
+        # liefen, und die Schlusszeile meldete weiter "38/38". Eine Bilanz, die
+        # nicht zaehlt, kann auch nicht melden, dass ein ganzer Block
+        # ausgefallen ist.
+        nonlocal fehler, gesamt
+        gesamt += 1
         fehler += 0 if bedingung else 1
         print(f"{name:52} {'PASS' if bedingung else 'FAIL'}  {detail}")
 
@@ -277,6 +284,26 @@ def main() -> int:
            bodenplatte is not None and bodenplatte[2] == "ground_contact"
            and nah(bodenplatte[0], 0.17), str(bodenplatte))
 
+    # DRITTER Fall aus DIN V 18599-2:2018-09, 6.1.4.3. Die Norm zaehlt dort
+    # 0,17 (abwaerts), 0,10 (AUFWAERTS) und 0,13 (vertikal) auf, jeweils mit
+    # Rse = 0. Der mittlere fehlte im Katalog: die erdueberschuettete Decke
+    # ueber einem beheizten Keller war gar nicht aufloesbar.
+    erddecke = waehle_uebergangswiderstaende(
+        "ground_basement_heated", "ceiling", WIDERSTAENDE)
+    pruefe("Erdreich: erdueberschuettete Decke trifft einen eigenen Eintrag",
+           erddecke is not None and erddecke[2] == "ground_contact_upward",
+           str(erddecke))
+    pruefe("Erdreich: Decke bekommt Rsi aufwaerts (6.1.4.3), Rse = 0",
+           erddecke is not None and nah(erddecke[0], 0.10)
+           and nah(erddecke[1], 0.0), str(erddecke))
+    # Gegenprobe in der ANDEREN Richtung: der neue Eintrag darf die beiden
+    # bestehenden nicht an sich ziehen. Ein Ausschluss- oder Zuordnungseintrag,
+    # der nur in einer Richtung geprueft wird, fasst regelmaessig zu weit.
+    pruefe("Erdreich Gegenprobe: Boden und Wand bleiben bei ihren Eintraegen",
+           bodenplatte[2] == "ground_contact" and kellerwand[2]
+           == "ground_contact_wall",
+           f"{bodenplatte[2]} / {kellerwand[2]}")
+
     # Wirkung am Bauteil: ungedaemmte Kellerwand, 30 cm Beton lambda 2,3.
     #   R_Schicht = 0,30/2,3 = 0,130435
     #   vorher (Rsi 0,17): R_T = 0,300435 -> U = 3,3285
@@ -314,7 +341,6 @@ def main() -> int:
            and nah(aussen[1], 0.04), str(aussen))
 
     print()
-    gesamt = 38
     print(f"{gesamt - fehler}/{gesamt} Pruefungen bestanden")
     return 1 if fehler else 0
 

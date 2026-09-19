@@ -195,6 +195,13 @@ def waehle_uebergangswiderstaende(
     Sucht den passenden surface_resistances-Eintrag. Die Kombination aus
     Angrenzungsart und Bauteiltyp bestimmt ihn eindeutig — bewusst keine freie
     Eingabe, damit dieselbe Situation immer dieselben Randbedingungen bekommt.
+
+    Auswahl nach SPEZIFITAET, nicht nach Reihenfolge (selection.strategy des
+    Katalogs, seit 19.09.2026). Bis dahin stand hier treffer[0]; das war nur
+    deshalb richtig, weil die Eintraege paarweise disjunkt sind — eine
+    Eigenschaft, die niemand geprueft hat und die beim naechsten Eintrag haette
+    kippen koennen. scripts/check-catalog-selection.py prueft sie jetzt, und
+    diese Funktion haengt nicht mehr an der Dateireihenfolge.
     """
     if not katalog:
         return None
@@ -205,7 +212,10 @@ def waehle_uebergangswiderstaende(
     ]
     if not treffer:
         return None
-    e = treffer[0]
+    e = max(treffer, key=lambda x: (
+        bool(x.get("applies_to_adjacency")) + bool(x.get("applies_to_element_type")),
+        x.get("code", ""),
+    ))
     return e["rsi"], e["rse"], e["code"]
 
 

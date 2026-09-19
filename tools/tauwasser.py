@@ -161,6 +161,11 @@ class Randbedingungen:
     applies_to_element_type: tuple = ()
     applies_to_adjacency: tuple = ()
     applies_to_roof_exposure: tuple = ()
+    # Tabelle A.3 schraenkt die Zeile mit dem HOEHEREN Saettigungsdampfdruck
+    # ausdruecklich auf Daecher ein, "die Aufenthaltsraeume gegen Aussenluft
+    # abschliessen". Ein dunkles Flachdach ueber einem Lager ist davon nicht
+    # erfasst und faellt auf den niedrigeren Wand-Wert zurueck.
+    applies_to_room_occupancy: tuple = ()
 
     @property
     def p_i(self) -> float:
@@ -184,7 +189,8 @@ class Randbedingungen:
                             self.duration_days, self.rsi, self.rse)
 
     def passt(self, element_type: str | None, adjacency_type: str | None,
-              roof_exposure: str | None) -> bool:
+              roof_exposure: str | None,
+              room_occupancy: str | None = None) -> bool:
         """
         Trifft dieser Eintrag die Bauteilsituation?
 
@@ -195,7 +201,8 @@ class Randbedingungen:
         """
         for wert, erlaubt in ((element_type, self.applies_to_element_type),
                               (adjacency_type, self.applies_to_adjacency),
-                              (roof_exposure, self.applies_to_roof_exposure)):
+                              (roof_exposure, self.applies_to_roof_exposure),
+                              (room_occupancy, self.applies_to_room_occupancy)):
             if erlaubt and wert is not None and wert not in erlaubt:
                 return False
             if erlaubt and wert is None:
@@ -209,7 +216,8 @@ class Randbedingungen:
         """Anzahl der Einschraenkungen. Mehr Einschraenkungen = spezieller."""
         return sum(1 for a in (self.applies_to_element_type,
                                self.applies_to_adjacency,
-                               self.applies_to_roof_exposure) if a)
+                               self.applies_to_roof_exposure,
+                               self.applies_to_room_occupancy) if a)
 
 
 @dataclass
@@ -257,6 +265,7 @@ def lade_randbedingungen() -> Katalogwerte:
             applies_to_element_type=tuple(eintrag.get("applies_to_element_type") or ()),
             applies_to_adjacency=tuple(eintrag.get("applies_to_adjacency") or ()),
             applies_to_roof_exposure=tuple(eintrag.get("applies_to_roof_exposure") or ()),
+            applies_to_room_occupancy=tuple(eintrag.get("applies_to_room_occupancy") or ()),
         )
         kw.perioden[rb.code] = rb
         if not rb.vollstaendig:
@@ -292,6 +301,7 @@ def waehle_perioden(
     element_type: str | None = None,
     adjacency_type: str | None = None,
     roof_exposure: str | None = None,
+    room_occupancy: str | None = None,
 ) -> tuple[Randbedingungen | None, Randbedingungen | None]:
     """
     Tau- und Verdunstungsperiode fuer eine Bauteilsituation.
@@ -301,22 +311,38 @@ def waehle_perioden(
     Daecher auf der einen Seite, unverschattete Daecher mit dunkler Deckung oder
     Abdichtung auf der anderen. Sie unterscheiden sich im Saettigungsdampfdruck
     im Tauwasserbereich. Deshalb reicht "nimm die erste Verdunstungsperiode"
-    nicht mehr — es gewinnt der SPEZIELLSTE passende Eintrag.
+    nicht mehr — es gewinnt der SPEZIELLSTE passende Eintrag. Der Katalog sagt
+    das seit dem 19.09.2026 auch selbst: moisture_conditions fuehrt einen
+    selection-Block mit strategy='most_specific', und
+    scripts/check-catalog-selection.py laesst keinen Gleichstand durch. Die
+    Reihenfolge in entries[] ist damit bedeutungslos — sie war nie ein
+    tragfaehiger Schutz, denn sortiert ein Konsument die Eintraege, kehrt sie
+    sich um.
 
-    Findet sich kein passender Eintrag, faellt die Auswahl auf den ersten
-    Eintrag der jeweiligen Periode zurueck. Die applies_to_*-Listen sind eine
-    Zuordnungshilfe, kein Ausschlusskriterium — wofuer das Verfahren gar nicht
-    gilt, steht im Block method_scope und wird in berechne() geprueft.
+    Findet sich kein passender Eintrag, faellt die Auswahl auf den
+    ALLGEMEINSTEN Eintrag der jeweiligen Periode zurueck — den mit den wenigsten
+    Einschraenkungen, bei Gleichstand nach code. Bis zum 19.09.2026 stand hier
+    kandidaten[0], also der erste in Dateireihenfolge; das war derselbe Fehler
+    wie der Reihenfolge-Hinweis im Katalog, nur an der anderen Stelle. Ein
+    Rueckfall darf nicht davon abhaengen, wie jemand die Datei sortiert hat.
+
+    Die applies_to_*-Listen sind eine Zuordnungshilfe, kein Ausschlusskriterium
+    — wofuer das Verfahren gar nicht gilt, steht im Block method_scope und wird
+    in berechne() geprueft. Beispiel: ein Bauteil zu einem niedrig beheizten
+    Raum ist nach 5.2.1 NICHT ausgeschlossen, Tabelle A.3 fuehrt fuer ihn aber
+    auch keine eigenen Klimarandbedingungen. Er landet deshalb hier im
+    Rueckfall auf dem allgemeinen Wand-Eintrag.
     """
     def auswahl(art: str) -> Randbedingungen | None:
         kandidaten = [r for r in kw.perioden.values() if r.code.startswith(art)]
         if not kandidaten:
             return None
         passend = [r for r in kandidaten
-                   if r.passt(element_type, adjacency_type, roof_exposure)]
+                   if r.passt(element_type, adjacency_type, roof_exposure,
+                              room_occupancy)]
         if not passend:
-            return kandidaten[0]
-        return max(passend, key=lambda r: r.spezifitaet)
+            return min(kandidaten, key=lambda r: (r.spezifitaet, r.code))
+        return max(passend, key=lambda r: (r.spezifitaet, r.code))
 
     return auswahl("tauperiode"), auswahl("verdunstungsperiode")
 
@@ -364,6 +390,119 @@ def nicht_anwendbar(element_type: str | None,
             f"Das ist eine Festlegung der Norm, keine Katalogluecke."
         )
     return None
+
+
+VERGLEICH = {
+    "gt": lambda a, b: a > b,
+    "gte": lambda a, b: a >= b,
+    "lt": lambda a, b: a < b,
+    "lte": lambda a, b: a <= b,
+}
+
+
+def _bedingungen(fall: dict) -> list[dict]:
+    """condition plus additional_conditions eines method_scope-Eintrags."""
+    alle = []
+    if isinstance(fall.get("condition"), dict):
+        alle.append(fall["condition"])
+    alle.extend(c for c in (fall.get("additional_conditions") or [])
+                if isinstance(c, dict))
+    return alle
+
+
+def _erfuellt(bedingung: dict, kontext: dict) -> bool | None:
+    """
+    Wertet EINE Bedingung aus. Rueckgabe True, False — oder None fuer
+    "nicht entscheidbar".
+
+    None kommt in drei Faellen: der Aufrufer hat die Angabe nicht gemacht, der
+    Schwellwert fehlt (Werte-Overlay nicht vorhanden), oder der Operator ist
+    unbekannt. In keinem davon wird geraten. Das ist der Kern: eine still
+    geratene Anwendungsgrenze waere schlechter als gar keine, weil sie wie eine
+    Pruefung aussaehe.
+    """
+    feld = bedingung.get("input_field")
+    wert = kontext.get(feld)
+    if wert is None:
+        return None
+
+    operator = bedingung.get("operator", "gt")
+    if operator in VERGLEICH:
+        grenze = bedingung.get("value")
+        if grenze is None:
+            return None
+        try:
+            return VERGLEICH[operator](float(wert), float(grenze))
+        except (TypeError, ValueError):
+            return None
+    if operator == "eq":
+        return wert == bedingung.get("expected")
+    if operator == "ne":
+        return wert != bedingung.get("expected")
+    return None
+
+
+def schwellwert_ausschluss(
+    kontext: dict | None,
+) -> tuple[tuple[str, str] | None, list[str]]:
+    """
+    Wertet die Anwendungsgrenzen aus 5.2.1 aus, die an SCHWELLWERTEN haengen.
+
+    Zwei Spiegelstriche aus 5.2.1 lassen sich nicht aus element_type und
+    adjacency_type ableiten: die Hoehenlage des Gebaeudes und die Innendaemmung
+    oberhalb eines Waermedurchlasswiderstands auf einschaligen Aussenwaenden.
+    Beide brauchen Angaben, die nur der Aufrufer hat. Der zweite Fall ist dabei
+    der HAEUFIGSTE Anlass, ueberhaupt einen Glaser zu rechnen — das Normbeispiel
+    in Anhang B ist selbst eine Innendaemmung.
+
+    Rueckgabe: (Ausschluss oder None, Liste offener Fragen).
+
+    Ein Ausschluss greift nur, wenn ALLE Bedingungen des Falls erfuellt sind.
+    Ist mindestens eine nachweislich NICHT erfuellt, ist der Fall erledigt und
+    es bleibt auch keine offene Frage. Sind die uebrigen erfuellt und nur
+    einzelne unbekannt, steht der Fall auf der Kippe — dann meldet die zweite
+    Rueckgabe genau, welche Angabe fehlt.
+    """
+    kontext = kontext or {}
+    bereich = _method_scope()
+    offen: list[str] = []
+
+    for fall in bereich.get("further_exclusions", []):
+        bedingungen = _bedingungen(fall)
+        if not bedingungen:
+            continue
+        urteile = [(_erfuellt(b, kontext), b) for b in bedingungen]
+        if any(u is False for u, _ in urteile):
+            continue
+        if all(u is True for u, _ in urteile):
+            return (fall.get("code", ""), (
+                f"{fall.get('name_de', fall.get('code', ''))} — das "
+                f"Periodenbilanzverfahren ist dafuer nach DIN 4108-3 "
+                f"{fall.get('norm_cell', '5.2.1')} NICHT anzuwenden. Verwiesen "
+                f"wird auf {bereich.get('referral', 'DIN 4108-3, Anhang D')}. "
+                f"Das ist eine Festlegung der Norm, keine Katalogluecke."
+            )), offen
+
+        fehlend = [b for u, b in urteile if u is None]
+        # Nur melden, wenn der Fall ueberhaupt auf der Kippe steht: mindestens
+        # eine Bedingung ist nachweislich erfuellt. Sonst waere die Meldung bei
+        # JEDEM Bauteil dabei und damit wertlos.
+        if any(u is True for u, _ in urteile):
+            namen = ", ".join(b.get("input_field", "?") for b in fehlend)
+            geraten = [b for b in fehlend if b.get("machine_decidable") is False]
+            zusatz = ""
+            if geraten:
+                zusatz = (" Davon ist "
+                          + ", ".join(b.get("input_field", "?") for b in geraten)
+                          + " im Katalog bewusst nicht modelliert und bleibt eine"
+                            " Angabe des Planers.")
+            offen.append(
+                f"Anwendungsgrenze '{fall.get('code')}' ({fall.get('name_de')}) "
+                f"steht auf der Kippe: es fehlt {namen}.{zusatz} Ohne diese "
+                f"Angabe ist nicht entschieden, ob DIN 4108-3 5.2.1 das "
+                f"Periodenbilanzverfahren hier ueberhaupt zulaesst."
+            )
+    return None, offen
 
 
 # ---------------------------------------------------------------------------
@@ -760,6 +899,12 @@ class Ergebnis:
     # nicht anzuwenden ist. KEIN Fehler — ein Fehler hiesse "etwas ist kaputt",
     # hier ist die Norm schlicht nicht zustaendig.
     nicht_anwendbar_code: str | None = None
+    # Anwendungsgrenzen aus 5.2.1, die an einem Schwellwert haengen und mit den
+    # vorliegenden Angaben WEDER bejaht NOCH verneint werden konnten. Bewusst
+    # nicht in warnungen[]: dort stehen Befunde zur Rechnung, hier steht eine
+    # offene Frage an den Aufrufer. Leer heisst "nichts offen", nicht "geprueft
+    # und in Ordnung" — was geprueft wurde, haengt am mitgegebenen Kontext.
+    offene_anwendungsgrenzen: list = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -789,9 +934,18 @@ def berechne(
     element_type: str | None = "wall",
     adjacency_type: str | None = "exterior",
     roof_exposure: str | None = None,
+    room_occupancy: str | None = None,
+    kontext: dict | None = None,
 ) -> Ergebnis:
     """
     Tauwassernachweis fuer einen Schichtaufbau.
+
+    kontext traegt die Angaben, die nur der Aufrufer hat und die keine
+    Bauteileigenschaft sind: site_altitude_m (Hoehenlage des Gebaeudes),
+    interior_insulation_r, wall_construction und interior_insulation_hygric.
+    An ihnen haengen zwei der Anwendungsgrenzen aus 5.2.1. Fehlt der Kontext,
+    wird nichts geraten — die offenen Fragen stehen dann in
+    Ergebnis.offene_anwendungsgrenzen.
 
     layers ist von INNEN nach AUSSEN geordnet — dieselbe Richtung, in der die
     Norm den Temperatur- und Druckverlauf auftraegt. Eine falsche Reihenfolge
@@ -808,6 +962,15 @@ def berechne(
         erg.nicht_anwendbar_code, erg.bewertung = ausgeschlossen
         return erg
 
+    # Danach die Grenzen, die an einem Schwellwert haengen (Hoehenlage,
+    # Innendaemmung auf einschaliger Aussenwand). Sie brauchen Angaben aus dem
+    # Kontext; was offen bleibt, wird gemeldet statt geraten.
+    schwelle, offen = schwellwert_ausschluss(kontext)
+    erg.offene_anwendungsgrenzen = offen
+    if schwelle is not None:
+        erg.nicht_anwendbar_code, erg.bewertung = schwelle
+        return erg
+
     materialien = lade_materialien() if materialien is None else materialien
     kw = lade_randbedingungen() if katalogwerte is None else katalogwerte
     if not kw.ok:
@@ -815,7 +978,7 @@ def berechne(
         return erg
 
     standard_tau, standard_verd = waehle_perioden(
-        kw, element_type, adjacency_type, roof_exposure)
+        kw, element_type, adjacency_type, roof_exposure, room_occupancy)
     rb_tau = rb_tau or standard_tau
     rb_verdunstung = rb_verdunstung or standard_verd
     if rb_tau is None or rb_verdunstung is None:

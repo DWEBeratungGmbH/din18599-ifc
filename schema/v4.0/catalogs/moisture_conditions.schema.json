@@ -152,6 +152,17 @@
     "note": {
       "type": "string"
     },
+    "applies_to_room_occupancy": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "habitable",
+          "non_habitable"
+        ]
+      },
+      "description": "Zusatzbedingung fuer die Raumnutzung hinter dem Bauteil. 'habitable' = Aufenthaltsraum im Sinne der Landesbauordnungen. Fehlt das Feld, gilt der Eintrag unabhaengig von der Nutzung. DIN 4108-3:2018-10, Tabelle A.3 schraenkt die Zeile mit dem HOEHEREN Saettigungsdampfdruck im Tauwasserbereich ausdruecklich ein: 'Unverschattete Daecher mit dunklen Deckungen/Abdichtungen, die AUFENTHALTSRAEUME gegen Aussenluft abschliessen.' Ohne diese Einschraenkung bekaeme ein dunkles Flachdach ueber einem Lager den hoeheren Wert und damit eine zu grosse Verdunstungsmasse — der Nachweis bestuende zu leicht. Gibt der Aufrufer die Nutzung nicht an, passt der Eintrag nicht und die Auswahl faellt auf den niedrigeren, sicheren Wert zurueck."
+    },
     "applies_to_roof_exposure": {
       "type": "array",
       "items": {

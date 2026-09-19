@@ -1,7 +1,7 @@
 {
   "$schema_ref": "https://din18599-ifc.de/schema/v4.0/catalog-envelope",
   "catalog_id": "surface_resistances",
-  "catalog_version": "1.2.0",
+  "catalog_version": "1.3.0",
   "catalog_source": "core",
   "dimension": {
     "type": "norm_edition",
@@ -10,7 +10,7 @@
   "title": "Waermeuebergangswiderstaende Rsi und Rse",
   "description": "Randbedingungen der U-Wert-Berechnung, abhaengig von Waermestromrichtung und Anschlusssituation. Die Zuordnungslogik (welche adjacency_type/element_type-Kombination welchen Eintrag trifft) ist DWE-eigen und oeffentlich; die Rsi/Rse-ZAHLENWERTE stammen aus DIN EN ISO 6946 Tabelle 7 und liegen im privaten Werte-Overlay.",
   "last_updated": "2026-09-18",
-  "norm_ref": "DIN EN ISO 6946:2018-03, Tabelle 7. Erdreichkontakt nach DIN EN ISO 13370.",
+  "norm_ref": "DIN EN ISO 6946:2018-03, Tabelle 7. Erdreichkontakt nach DIN V 18599-2:2018-09, 6.1.4.3; Erdreichwiderstand selbst nach DIN EN ISO 13370.",
   "values_overlay": {
     "required": true,
     "expected_file": "catalog/values/surface_resistances.2018-03.values.json",
@@ -18,6 +18,16 @@
     "missing_value_message": "Werte fuer 'surface_resistances' fehlen (Waermeuebergangswiderstaende aus DIN EN ISO 6946 Tabelle 7). Overlay unter catalog/values/surface_resistances.2018-03.values.json bereitstellen — aus eigener Normlizenz oder ueber DWEapp. Ohne aufgeloeste Werte kein calc_ready."
   },
   "entry_schema_ref": "schema/v4.0/catalogs/surface_resistances.schema.json",
+  "selection": {
+    "strategy": "most_specific",
+    "axes": [
+      "applies_to_adjacency",
+      "applies_to_element_type"
+    ],
+    "tie_breaker": "none",
+    "description": "VERBINDLICHE Auswahlregel fuer entries[]. Die Kombination aus Angrenzungsart und Bauteiltyp bestimmt den Eintrag eindeutig; es gewinnt der Eintrag mit den meisten erfuellten Einschraenkungen. Die Reihenfolge in entries[] ist BEDEUTUNGSLOS. Der Referenz-Loader (tools/u_value.waehle_uebergangswiderstaende) nimmt heute den ersten Treffer — das ist nur deshalb richtig, weil die Eintraege paarweise disjunkt sind. Damit es so bleibt, prueft scripts/check-catalog-selection.py jede Wertekombination auf Gleichstand.",
+    "note_de": "Kein group_by: alle Eintraege konkurrieren miteinander, es gibt keine zweite Achse wie die Periode in moisture_conditions."
+  },
   "entries": [
     {
       "code": "exterior_horizontal",
@@ -55,6 +65,7 @@
       "rsi": null,
       "rse": null,
       "norm_cell": "T7-abwaerts",
+      "note": "OFFENER PUNKT (19.09.2026): 'floor_suspended' (Decke gegen beluefteten Kriechkeller) steht hier mit Rse = 0,04 wie ein Aussenbauteil. Das ist nicht unbestritten — DIN EN ISO 6946:2018-03, 6.7.1 verlangt fuer ein Bauteil zwischen Innenraum und unbeheiztem Raum Rsi auf BEIDEN Seiten, und DIN V 18599-2, 6.1.4.3 setzt fuer Bauteile an Erdreich oder Kellerraeume Rse = 0. Der Kriechkeller ist belueftet und liegt damit naeher am Aussenklima als ein geschlossener Keller, was den hiesigen Ansatz stuetzt; DIN V 18599-2 Tabelle 6 fuehrt ihn aber in Zeile 21 unter den Bauteilen des unteren Gebaeudeabschlusses. Bewusst NICHT geaendert, weil eine Aenderung U-Werte im Bestand verschiebt; gehoert in eine eigene Entscheidung. WICHTIG: aus dieser Zuordnung folgt NICHTS fuer den Tauwassernachweis. Der Geltungsbereich von DIN 4108-3 haengt nicht an der U-Wert-Randbedingung, und A.2.2 setzt fuer den Nachweis ohnehin eigene Uebergangswiderstaende an (siehe moisture_conditions.method_scope).",
       "applies_to_adjacency": [
         "exterior",
         "floor_suspended"
@@ -147,6 +158,22 @@
         "floor",
         "slab_ground",
         "slab_basement"
+      ]
+    },
+    {
+      "code": "ground_contact_upward",
+      "name_de": "Erdueberschuettete Decke gegen Erdreich, Waermestrom aufwaerts",
+      "heat_flow": "upward",
+      "rsi": null,
+      "rse": null,
+      "norm_cell": "6.1.4.3 (Rse = 0)",
+      "note": "Dritter Fall aus DIN V 18599-2:2018-09, 6.1.4.3. Die Norm zaehlt dort fuer Bauteile an Erdreich oder Kellerraeume drei Rsi auf — horizontales Bauteil mit Waermestrom nach unten, horizontales Bauteil mit Waermestrom nach OBEN, vertikales Bauteil — und dazu Rse = 0. Bis 19.09.2026 fuehrte der Katalog nur die beiden ersten ('ground_contact' abwaerts, 'ground_contact_wall' horizontal); die erdueberschuettete Decke ueber einem beheizten Keller hatte gar keinen Eintrag und blieb damit unaufloesbar. BENANNTE LUECKE auf der Fx-Seite: Tabelle 6 kennt fuer diesen Fall KEINE Zeile. Zeile 11 lautet 'Waende und Boeden beheizter Kellerraeume gegen Erdreich' — Decken sind dort nicht genannt. Dieser Eintrag loest deshalb nur die U-Wert-Randbedingung auf; welcher Temperatur-Korrekturfaktor anzusetzen ist, bleibt offen und muss der Aufrufer entscheiden (adjacency_types.ground_basement_heated traegt denselben Hinweis). Genau deshalb ist er hier als eigener Eintrag benannt statt stillschweigend auf 'ground_contact' mitzulaufen: eine falsche Waermestromrichtung faellt sonst niemandem auf.",
+      "applies_to_adjacency": [
+        "ground_basement_heated"
+      ],
+      "applies_to_element_type": [
+        "roof",
+        "ceiling"
       ]
     },
     {
