@@ -11,6 +11,133 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Added
 
+- **Schwellwerte der Anwendungsgrenzen modelliert (19.09.2026)** — `method_scope`
+  wertet jetzt die beiden Spiegelstriche aus DIN 4108-3:2018-10, 5.2.1 aus, die an
+  einer Zahl haengen statt an der Bauteilsituation: die Hoehenlage des Gebaeudes und
+  die Innendaemmung oberhalb eines Waermedurchlasswiderstands auf einschaligen
+  Aussenwaenden. Die bisherige Begruendung, ein Schwellwert sei eine Normzahl und
+  gehoere deshalb nicht in den Kern, trug nicht — JEDE andere Normzahl des Katalogs
+  liegt bereits im Overlay. Neu ist deshalb `condition` (und
+  `additional_conditions`) am Eintrag: Feldname, Vergleichsoperator, Einheit und
+  Herkunft stehen oeffentlich im Kern, der Zahlenwert steht in
+  `catalog/values/moisture_conditions.2018-10.values.json`. Besonders wichtig ist
+  der zweite Fall: die innengedaemmte einschalige Aussenwand ist der haeufigste
+  Anlass, ueberhaupt einen Glaser zu rechnen, und das Normbeispiel in Anhang B ist
+  selbst eine. **Bewusst halb modelliert:** die Teilbedingung "ausgepraegte
+  sorptive und kapillare Eigenschaften" ist in der Norm mit keinem Grenzwert
+  hinterlegt und im Materialkatalog nicht gefuehrt; sie bleibt als benannte
+  Aufrufer-Angabe stehen. Fehlt sie, meldet `Ergebnis.offene_anwendungsgrenzen`
+  die offene Frage, statt sie in eine Richtung zu entscheiden.
+
+- **Dritter Erdreich-Fall: Waermestrom nach oben (19.09.2026)** — DIN V 18599-2:2018-09,
+  6.1.4.3 zaehlt fuer Bauteile an Erdreich oder Kellerraeume drei Uebergangswiderstaende
+  auf (abwaerts, AUFWAERTS, vertikal), jeweils mit Rse = 0. Der Katalog fuehrte nur
+  zwei; die erdueberschuettete Decke ueber einem beheizten Keller war gar nicht
+  aufloesbar. Neuer Eintrag `ground_contact_upward` in `surface_resistances` (1.3.0).
+  **Benannte Luecke auf der Fx-Seite:** Tabelle 6 Zeile 11 lautet "Waende und Boeden
+  beheizter Kellerraeume gegen Erdreich" — Decken sind dort nicht genannt, und die
+  Tabelle fuehrt fuer sie keine Zeile. Der Hinweis steht an
+  `adjacency_types.ground_basement_heated` (1.1.0).
+
+- **Zwei neue Katalog-Waechter plus Selbsttest (19.09.2026)** —
+  `scripts/check-catalog-selection.py` verlangt von jedem Katalog mit
+  `applies_to_*`-Abgrenzung einen `selection`-Block mit
+  `strategy: most_specific` und spielt die Laufzeit-Auswahl fuer jede
+  Wertekombination nach; zwei Eintraege, die gleich spezifisch passen, sind ein
+  Katalogfehler und kein Sortierproblem. `scripts/check-catalog-overlay.py` prueft
+  die Gegenrichtung zu `check-catalog-structure.py`: gleiche `catalog_version` in
+  Kern und Overlay, jeder Kern-Platzhalter mit Overlay-Wert, kein Overlay-Eintrag
+  ohne Kern-Gegenstueck. Fehlt das Overlay, wird der Katalog ausdruecklich
+  uebersprungen statt still. `scripts/test-catalog-guards.py` sabotiert beide
+  Waechter plus den bestehenden Strukturguard in einem Wegwerf-Repo mit
+  synthetischen Overlays — elf Sabotagen, und zusaetzlich die Gegenrichtung
+  (sauberer Baum gruen, fehlendes Overlay kein Fehlalarm). CI faehrt alle drei
+  plus den Selbsttest, dazu erstmals die Entry-Schema-Validierung und die
+  bisher fehlenden Testdateien `test_tauwasser`, `test_thermal_corrections`,
+  `test_ventilated_air_layers`.
+
+### Fixed
+
+- **`low_heated` war zu Unrecht ausgeschlossen (19.09.2026)** — der niedrig
+  beheizte Raum stand in `method_scope.not_applicable` und wurde damit vom
+  Tauwassernachweis weggefiltert. DIN 4108-3:2018-10, 5.2.1 traegt das nicht: die
+  beiden in Frage kommenden Spiegelstriche nennen Raeume, die "unbeheizt, unter
+  20 Grad C GEKUEHLT oder mit hoher Feuchtelast beaufschlagt" sind, und Bauteile zu
+  "unbeheizten NEBENRAEUMEN sowie Kellern". Ein Raum mit 12 bis 19 Grad C
+  (DIN V 18599-2 Tab. 5 Z. 4, z.B. Treppenhaus) ist beheizt und wird nicht gekuehlt;
+  der eigene Katalog behandelt ihn ueber ein eigenes Fx ebenfalls als beheizt.
+  `low_heated` ist entfernt und steht jetzt in der neuen Liste
+  `method_scope.explicitly_in_scope` — mit der benannten Luecke, dass Tabelle A.3
+  fuer ihn keine eigenen Klimarandbedingungen fuehrt (er trifft den allgemeinen
+  Wand-Eintrag, das Massenkriterium nach 5.2.2 c) wird nicht angewendet).
+
+- **Begruendung fuer `floor_suspended` und `attic_uninsulated` war inkonsistent
+  (19.09.2026)** — `attic_uninsulated` blieb im Verfahren mit dem Argument, die
+  Dachraumdecke liege "rechnerisch auf Aussenklima", waehrend `floor_suspended`
+  ausgeschlossen war, obwohl es in `surface_resistances` als Aussenbauteil gefuehrt
+  wird. Beides zusammen war eine Sonderloesung. Das Ergebnis bleibt, die
+  Begruendung ist ersetzt: massgeblich ist NICHT die U-Wert-Randbedingung, sondern
+  ob DIN 4108-3 den Fall benennt. Tabelle A.3 und 5.2.2 c) nennen "Decken unter
+  nicht ausgebauten Dachraeumen" woertlich; die Decke gegen einen beluefteten
+  Kriechkeller nennen sie nicht, und sie faellt unmittelbar unter Spiegelstrich 4.
+  Fuer den Nachweis sind die Uebergangswiderstaende nach A.2.2 ohnehin in allen
+  vier Faellen 0,25/0,04 — die ISO-6946-Zuordnung kann darueber gar nichts sagen.
+  Der verbleibende Widerspruch in `surface_resistances` (floor_suspended mit
+  Rse = 0,04 statt Rsi beidseitig nach 6.7.1 bzw. Rse = 0 nach 6.1.4.3) ist als
+  offener Punkt am Eintrag vermerkt und bewusst NICHT geaendert: er verschoebe
+  U-Werte im Bestand.
+
+- **Reihenfolge-Abhaengigkeit der Periodenauswahl aufgeloest (19.09.2026)** — der
+  Eintrag `verdunstungsperiode_dach_unverschattet_dunkel` stand bewusst HINTER dem
+  allgemeinen, damit Konsumenten mit "erster Treffer gewinnt" den sicheren
+  Wand-Wert treffen. Das schuetzt nicht, es zementiert: alphabetisch sortiert steht
+  "dach" vor "standard", und derselbe Konsument springt still auf den guenstigeren
+  Wert. Der Hinweis ist ersetzt durch einen maschinenlesbaren `selection`-Block
+  (`strategy: most_specific`, `tie_breaker: none`), geprueft von
+  `check-catalog-selection.py`. Auf der Python-Seite haengt nichts mehr an der
+  Dateireihenfolge: `waehle_perioden()` faellt nicht mehr auf `kandidaten[0]`
+  zurueck, sondern auf den ALLGEMEINSTEN Eintrag, und
+  `waehle_uebergangswiderstaende()` nimmt nicht mehr `treffer[0]`.
+
+- **Dach-Verdunstungsperiode war zu weit gefasst (19.09.2026)** — Tabelle A.3
+  schraenkt die Zeile mit dem hoeheren Saettigungsdampfdruck ein auf
+  "Unverschattete Daecher mit dunklen Deckungen/Abdichtungen, die AUFENTHALTSRAEUME
+  gegen Aussenluft abschliessen". Der Halbsatz fehlte; ein dunkles Flachdach ueber
+  einem Lager bekam den hoeheren Wert und damit eine zu grosse Verdunstungsmasse —
+  in die unsichere Richtung. Neues Feld `applies_to_room_occupancy`
+  (`habitable`/`non_habitable`). Gibt der Aufrufer die Nutzung nicht an, passt der
+  Eintrag nicht und die Auswahl faellt auf den niedrigeren Wert zurueck.
+  Gegenrichtung bewusst offen gelassen: die 1700-Pa-Zeile gilt woertlich ebenfalls
+  nur fuer Waende vor Aufenthaltsraeumen, traegt aber KEINE Einschraenkung — sie ist
+  der sichere Rueckfall, und die Ausweitung ueber den Wortlaut ist am Eintrag
+  benannt.
+
+- **`catalog_version` von Kern und Overlay war auseinandergelaufen (19.09.2026)** —
+  Kern `moisture_conditions` 1.1.0 und `surface_resistances` 1.2.0 gegen Overlay
+  1.0.0, `materials` gegen `catalog_version: null`. Die Overlays sind nachgezogen;
+  `check-catalog-overlay.py` laesst es nicht wieder passieren. Neu ist dabei
+  `values_overlay.optional_placeholders`: Platzhalter, die absichtlich leer bleiben
+  (Fx bei `method: table`/`computed`, `mu_wet` ohne Wet-Cup-Wert), erklaeren sich
+  im Katalog selbst statt in einer Ausnahmeliste im Waechter.
+
+- **`check-catalog-structure.py` las Punktpfade nicht (19.09.2026)** — die
+  Extra-Pruefung holte Felder mit `eintrag.get(feld)`; ein Pfad wie
+  `condition.value` haette dort nie etwas gefunden und waere still gruen geblieben.
+  Nachgewiesen: mit der alten Lesart bleibt der Guard gruen, obwohl der
+  Hoehenlagen-Schwellwert im oeffentlichen Kern steht. Jetzt ueber `hole()`, und
+  `scripts/test-catalog-guards.py` haelt die Sabotage fest.
+
+- **Entry-Schema `adjacency_types` kannte `internal_unheated` nicht (19.09.2026)** —
+  das `code`-Enum versicherte, "deckungsgleich mit dem adjacency_type-Enum im
+  Sidecar-Schema" zu sein, kannte den Eintrag aber nicht, den der Katalog seit dem
+  22.07.2026 fuehrt. Gefunden, als die Entry-Schemata erstmals gegen die echten
+  Kataloge liefen — ein Schema, das nie gegen Daten laeuft, ist Dekoration.
+
+- **`test_u_value.py` meldete eine feste Pruefungszahl (19.09.2026)** — `gesamt = 38`
+  stand als Konstante im Code. Drei neue Pruefungen liefen, und die Schlusszeile
+  meldete weiter "38/38". Eine Bilanz, die nicht zaehlt, kann auch nicht melden,
+  dass ein ganzer Block ausgefallen ist. Wird jetzt mitgezaehlt.
+
 - **Dach-Verdunstungsperiode (18.09.2026)** — Tabelle A.3 fuehrt fuer die
   Verdunstungsperiode drei Zeilen zum Saettigungsdampfdruck im Tauwasserbereich:
   Waende gegen Aussenluft und Decken unter nicht ausgebauten Dachraeumen teilen
