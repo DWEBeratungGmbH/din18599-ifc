@@ -11,6 +11,38 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Added
 
+- **Benannte Katalogluecke statt geratener Randbedingungen (19.09.2026)** —
+  `tools/tauwasser.py` unterscheidet jetzt DREI Nicht-Ergebnisse statt zwei:
+  `Ergebnis.fehler` (etwas ist kaputt), der neue
+  `Ergebnis.katalogluecke_code` (die Norm laesst das Verfahren zu, Tabelle A.3
+  fuehrt fuer diese Bauteilsituation aber keine Zeile) und das bestehende
+  `Ergebnis.nicht_anwendbar_code` (die Norm schliesst das Verfahren nach 5.2.1
+  aus). Neu dazu `Ergebnis.katalog_ohne_randbedingungen`,
+  `Ergebnis.katalogluecke_perioden`, die Auswahl-Begruendung
+  `tauwasser.periodenwahl()` und `tauwasser.Periodenwahl` (`ohne_treffer`
+  gegen `ohne_eintraege`). Die Trennung ist der Punkt: nur die mittlere Lage ist
+  schliessbar, und wer sie mit dem Normausschluss zusammenwirft, verliert genau
+  die Information, die man zum Schliessen braucht. Die CLI beschriftet beide
+  Nicht-Ergebnisse ausdruecklich (`NICHT ANWENDBAR` gegen `KATALOGLUECKE`) und
+  kennt neu `--room-occupancy` — ohne die Angabe war die Dach-Zeile mit dem
+  hoeheren Saettigungsdampfdruck ueber die CLI gar nicht erreichbar.
+
+- **Auskragende Decke gegen Aussenluft am Normtext geklaert (19.09.2026)** —
+  Neuer Eintrag `decke_gegen_aussenluft` in
+  `moisture_conditions.method_scope.explicitly_in_scope` (Katalog 1.2.0). Befund:
+  DIN 4108-3:2018-10, 5.2.1 schliesst sie NICHT aus — keiner der neun
+  Spiegelstriche trifft sie, und DIN V 18599-2 Tabelle 5 Zeile 1 fuehrt
+  "Decke ueber Aussenluft" mit F_x = 1,0 neben Aussenwand, Fenster und Dach.
+  Tabelle A.3 deckt sie aber auch nicht ab: die Zeile gilt woertlich fuer
+  "Waende, die Aufenthaltsraeume gegen Aussenluft abschliessen; Decken unter
+  nicht ausgebauten Dachraeumen". Sie den Waenden zuzuschlagen waere eine
+  stille Annahme — 5.2.1 spricht die entsprechende Uebertragung fuer
+  verschattete und helle Daecher ausdruecklich aus, und dass dieser Satz noetig
+  war, ist der Beleg, dass sie nicht von selbst gilt. Deshalb als **benannte
+  Luecke festgeschrieben** statt modelliert; ein Test haelt beide Richtungen
+  fest (nicht ausgeschlossen UND nicht abgedeckt), ein zweiter, dass kein Fall
+  gleichzeitig in `explicitly_in_scope` und in `not_applicable` steht.
+
 - **Schwellwerte der Anwendungsgrenzen modelliert (19.09.2026)** — `method_scope`
   wertet jetzt die beiden Spiegelstriche aus DIN 4108-3:2018-10, 5.2.1 aus, die an
   einer Zahl haengen statt an der Bauteilsituation: die Hoehenlage des Gebaeudes und
@@ -57,6 +89,21 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
   `test_ventilated_air_layers`.
 
 ### Fixed
+
+- **`waehle_perioden()` riet, wo sie nicht raten durfte (19.09.2026)** — fand
+  die Auswahl keinen passenden Eintrag, nahm sie still den ALLGEMEINSTEN
+  (`if not passend: return min(kandidaten, ...)`). Folge: eine Wand zum niedrig
+  beheizten Treppenhaus wurde mit dem Aussenklima der Tauperiode gerechnet und
+  lieferte eine Zahl, die wie ein Nachweis aussah. Der Rueckfall ist ersatzlos
+  entfernt; an seine Stelle tritt die benannte Katalogluecke (siehe *Added*).
+  Betroffen sind nicht nur die fuenf bekannten Faelle: nachgezaehlt am Katalog
+  sind es **75 von 135** Kombinationen aus `element_type` und
+  `adjacency_type` — 6 haben einen echten Treffer, 54 sind nach 5.2.1
+  ausgeschlossen, der Rest lief bis heute in den Rueckfall. Darunter auch
+  `column`, `beam` und `other` gegen jede Angrenzung, `slab_*` gegen
+  Aussenluft und `floor`/`attic_uninsulated`. **Die DWEapp verweigert denselben
+  Fall bereits mit Test und Bildschirmtext** — die Divergenz ist damit auf der
+  Python-Seite aufgeloest, nicht auf der App-Seite.
 
 - **`low_heated` war zu Unrecht ausgeschlossen (19.09.2026)** — der niedrig
   beheizte Raum stand in `method_scope.not_applicable` und wurde damit vom

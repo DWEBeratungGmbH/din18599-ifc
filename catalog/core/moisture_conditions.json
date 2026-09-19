@@ -1,7 +1,7 @@
 {
   "$schema_ref": "https://din18599-ifc.de/schema/v4.0/catalog-envelope",
   "catalog_id": "moisture_conditions",
-  "catalog_version": "1.2.0",
+  "catalog_version": "1.3.0",
   "catalog_source": "core",
   "dimension": {
     "type": "norm_edition",
@@ -9,7 +9,7 @@
   },
   "title": "Randbedingungen des Periodenbilanzverfahrens (Tauwassernachweis)",
   "description": "Klimarandbedingungen der Tau- und Verdunstungsperiode, der Diffusionsleitkoeffizient von Luft und die Bewertungsgrenzwerte des Tauwassernachweises. Die Zuordnungslogik (welcher Bauteiltyp welche Periode bekommt, wann das Massenkriterium greift) ist DWE-eigen und oeffentlich; die ZAHLENWERTE stammen aus DIN 4108-3 und liegen im privaten Werte-Overlay.",
-  "last_updated": "2026-09-18",
+  "last_updated": "2026-09-19",
   "norm_ref": "DIN 4108-3:2018-10, Tabelle A.3 (Klimarandbedingungen), Abschnitt A.2.2 (Rsi/Rse des Periodenbilanzverfahrens), Abschnitt 5.2.1 (Anwendungsgrenzen), Abschnitt C.2.4 (Diffusionsleitkoeffizient delta_0), Abschnitte 5.2.2 und 5.3 (Bewertungskriterien).",
   "values_overlay": {
     "required": true,
@@ -207,6 +207,18 @@
           "low_heated"
         ],
         "note_de": "STAND 19.09.2026 KORRIGIERT: low_heated stand bis dahin in not_applicable und wurde damit weggefiltert. 5.2.1 traegt das nicht. Die beiden in Frage kommenden Spiegelstriche lauten woertlich 'Konstruktionen von Raeumen, die unbeheizt, unter 20 Grad C GEKUEHLT oder mit hoher Feuchtelast beaufschlagt sind' und 'Bauteilen zu unbeheizten NEBENRAEUMEN sowie Kellern'. Ein niedrig beheizter Raum ist nach DIN V 18599-2 Tabelle 5 Zeile 4 definiert als 'Raum mit Innentemperaturen zwischen 12 Grad C und 19 Grad C, z.B. Treppenhaus' — er ist beheizt, nicht unbeheizt, und er wird nicht gekuehlt. Keiner der beiden Spiegelstriche greift. Der eigene Katalog bestaetigt das: adjacency_types fuehrt low_heated mit einem eigenen Fx und behandelt ihn damit als beheizt. BENANNTE LUECKE: Tabelle A.3 gibt fuer diesen Fall keine eigenen Klimarandbedingungen, und 5.2.2 c) nennt das Massenkriterium nur fuer Daecher und Waende gegen Aussenluft sowie Decken unter nicht ausgebauten Dachraeumen. Ein Bauteil zu einem niedrig beheizten Raum trifft deshalb ueber selection den allgemeinen Wand-Eintrag, und das Massenkriterium wird nicht angewendet. Das ist eine KATALOGLUECKE (die Norm schweigt), ausdruecklich KEIN Ausschluss (die Norm verbietet)."
+      },
+      {
+        "code": "decke_gegen_aussenluft",
+        "name_de": "Auskragende Decke gegen Aussenluft (Durchfahrt, Erker, ausgekragtes Geschoss)",
+        "norm_cell": "5.2.1 / T-A.3",
+        "applies_to_element_type": [
+          "floor"
+        ],
+        "applies_to_adjacency": [
+          "exterior"
+        ],
+        "note_de": "STAND 19.09.2026 AM NORMTEXT GEPRUEFT UND ALS LUECKE FESTGESCHRIEBEN. Die Frage war, ob die auskragende Decke gegen Aussenluft unter einen Ausschluss aus 5.2.1 faellt oder von Tabelle A.3 abgedeckt ist. ERGEBNIS: weder noch. KEIN AUSSCHLUSS — die neun Spiegelstriche in 5.2.1 nennen sie nicht: sie ist nicht erdberuehrt, grenzt nicht an einen unbeheizten Nebenraum oder Keller, ist kein begruentes oder bekiestes Dach und keine Holzdachkonstruktion ohne Hinterlueftung; der Raum darueber ist ein beheizter Aufenthaltsraum. DIN V 18599-2 Tabelle 5 Zeile 1 fuehrt 'Decke ueber Aussenluft' in derselben Zeile wie Aussenwand, Fenster und Dach mit F_x = 1,0 — ein voellig normales Huellbauteil, kein Sonderfall. KEINE ABDECKUNG — Tabelle A.3 gibt den Saettigungsdampfdruck im Tauwasserbereich der Verdunstungsperiode fuer drei woertlich benannte Gruppen an: 'Waende, die Aufenthaltsraeume gegen Aussenluft abschliessen; Decken unter nicht ausgebauten Dachraeumen', 'Verschattete Daecher oder solche mit hellen Deckungen/Abdichtungen' und 'Unverschattete Daecher mit dunklen Deckungen/Abdichtungen, die Aufenthaltsraeume gegen Aussenluft abschliessen'. Eine Decke UEBER Aussenluft steht in keiner davon — die erste Zeile sagt 'Waende', ihre Decken-Haelfte sagt 'unter nicht ausgebauten Dachraeumen'. Auch 5.2.2 c) nennt sie nicht ('bei Daechern und Waenden gegen Aussenluft sowie bei Decken unter nicht ausgebauten Dachraeumen'); das Massenkriterium gilt fuer sie ohnehin nicht. WARUM NICHT EINFACH DIE WAND-ZEILE: weil die Norm dort, wo sie eine solche Uebertragung will, sie ausdruecklich ausspricht. 5.2.1 sagt fuer verschattete und helle Daecher woertlich, dass 'in der Verdunstungsperiode die gleichen Klimabedingungen (Saettigungsdampfdruecke) wie fuer Waende anzunehmen' sind. Dass dieser Satz noetig war, ist der Beleg, dass die Uebertragung NICHT von selbst gilt — fuer die auskragende Decke gibt es keinen entsprechenden Satz. Sie den Waenden zuzuschlagen waere eine stille Annahme: sie ginge zwar in die konservative Richtung — die Wand-Zeile traegt den niedrigeren der beiden tabellierten Saettigungsdampfdruecke und erlaubt damit weniger Verdunstung —, bliebe aber unbelegt, und eine unbelegte Annahme, die wie ein Nachweis aussieht, ist genau das, was dieser Katalog vermeidet. FOLGE: die Auswahl liefert fuer element_type='floor' mit adjacency_type='exterior' keine Randbedingungen, und der Nachweis meldet die benannte Katalogluecke (katalogluecke_code='keine_randbedingungen') statt einer Zahl. Das ist ausdruecklich KEIN Ausschluss nach 5.2.1: die Luecke ist schliessbar, sobald eine Quelle (kuenftige Normausgabe, Beiblatt, WTA-Merkblatt) Werte hergibt. Bis dahin fuehrt der Weg ueber Anhang D."
       }
     ],
     "further_exclusions": [

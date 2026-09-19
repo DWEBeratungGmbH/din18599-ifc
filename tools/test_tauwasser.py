@@ -24,10 +24,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from tauwasser import (  # noqa: E402
     Randbedingungen,
+    _method_scope,
     baue_feld,
     berechne,
     klassifiziere,
     lade_randbedingungen,
+    nicht_anwendbar,
+    periodenwahl,
     saettigungsdampfdruck,
     taupunkttemperatur,
     tauebenen,
@@ -428,15 +431,71 @@ def main() -> int:
     erg_low = berechne(fall_b, materialien={}, element_type="wall",
                        adjacency_type="low_heated")
     pruefe("5.2.1 Gegenprobe: niedrig beheizter Raum wird NICHT weggefiltert",
-           erg_low.nicht_anwendbar_code is None and erg_low.m_c_gesamt > 0.0,
-           f"code={erg_low.nicht_anwendbar_code} M_c={erg_low.m_c_gesamt:.3f}")
-    # Er trifft dabei keine eigene Zeile aus Tabelle A.3 — das ist die benannte
-    # Katalogluecke. Der Rueckfall muss der ALLGEMEINSTE Eintrag sein, nicht der
-    # erste in Dateireihenfolge.
+           erg_low.nicht_anwendbar_code is None
+           and not erg_low.normativ_nicht_vorgesehen,
+           f"code={erg_low.nicht_anwendbar_code}")
+
+    # --- 14a. Katalogluecke gegen Normfestlegung (19.09.2026) -------------
+    # Er trifft dabei keine eigene Zeile aus Tabelle A.3. Bis zum 19.09.2026
+    # fiel die Auswahl dafuer still auf den allgemeinen Wand-Eintrag zurueck —
+    # die Wand zum Treppenhaus wurde mit -5 Grad C Aussenklima gerechnet und das
+    # Ergebnis sah aus wie ein Nachweis. Jetzt kommt ein BENANNTES Ergebnis.
+    pruefe("Katalogluecke: keine Zahl, wo Tabelle A.3 schweigt",
+           erg_low.katalog_ohne_randbedingungen
+           and erg_low.katalogluecke_code == "keine_randbedingungen"
+           and erg_low.m_c_gesamt == 0.0
+           and erg_low.nachweis_erfuellt is None,
+           f"code={erg_low.katalogluecke_code} M_c={erg_low.m_c_gesamt}")
+    # Die entscheidende Eigenschaft: Luecke und Normausschluss sind
+    # UNTERSCHEIDBAR. Waeren beide dasselbe Feld, ginge genau die Information
+    # verloren, die man zum Schliessen der Luecke braucht.
+    pruefe("Katalogluecke ist NICHT dasselbe wie normativ nicht vorgesehen",
+           erg_low.katalog_ohne_randbedingungen
+           and not erg_low.normativ_nicht_vorgesehen
+           and erg_boden.normativ_nicht_vorgesehen
+           and not erg_boden.katalog_ohne_randbedingungen,
+           f"low={erg_low.katalogluecke_code}/{erg_low.nicht_anwendbar_code} "
+           f"boden={erg_boden.katalogluecke_code}/"
+           f"{erg_boden.nicht_anwendbar_code}")
+    pruefe("Katalogluecke: kein Fehler, aber auch kein Nachweis",
+           erg_low.ok and erg_low.nachweis_erfuellt is None,
+           f"ok={erg_low.ok} nachweis={erg_low.nachweis_erfuellt}")
+    pruefe("Katalogluecke: Klartext nennt Tabelle A.3 und benennt sie als Luecke",
+           "Tabelle A.3" in erg_low.bewertung
+           and "KATALOGLUECKE" in erg_low.bewertung
+           and "5.2.1" in erg_low.bewertung,
+           erg_low.bewertung[:80])
+    pruefe("Katalogluecke: die fehlende Periode wird benannt",
+           set(erg_low.katalogluecke_perioden)
+           == {"tauperiode", "verdunstungsperiode"},
+           str(erg_low.katalogluecke_perioden))
+    # Gegenrichtung: die Auswahl selbst raet nicht mehr.
     if kw.ok:
         _, v_low = waehle_perioden(kw, "wall", "low_heated", None)
-        pruefe("Rueckfall ohne Treffer: allgemeinster Eintrag, nicht erster",
-               v_low.code == "verdunstungsperiode_standard", v_low.code)
+        pruefe("Auswahl ohne Treffer: None statt geratenem Eintrag",
+               v_low is None, str(v_low))
+        wahl_low = periodenwahl(kw, "wall", "low_heated", None)
+        pruefe("Auswahl trennt Luecke ('kein Treffer') von Defekt "
+               "('kein Eintrag')",
+               set(wahl_low.ohne_treffer)
+               == {"tauperiode", "verdunstungsperiode"}
+               and wahl_low.ohne_eintraege == [],
+               f"{wahl_low.ohne_treffer} / {wahl_low.ohne_eintraege}")
+        # UND die Gegenprobe in der anderen Richtung: wo ein Eintrag passt,
+        # wird weiter gerechnet. Ein Wegfall des Rueckfalls, der auch die
+        # Treffer verschluckt, waere kein Fortschritt.
+        wahl_wand = periodenwahl(kw, "wall", "exterior", None)
+        codes = [r.code if r else None
+                 for r in (wahl_wand.tauperiode, wahl_wand.verdunstungsperiode)]
+        pruefe("Gegenprobe: Fall MIT Treffer waehlt weiterhin aus",
+               wahl_wand.vollstaendig and wahl_wand.ohne_treffer == []
+               and codes[0] == "tauperiode_standard", " / ".join(map(str, codes)))
+    erg_wand_gegenprobe = berechne(fall_b, materialien={}, element_type="wall",
+                                   adjacency_type="exterior")
+    pruefe("Gegenprobe: Aussenwand rechnet weiterhin eine Zahl",
+           not erg_wand_gegenprobe.katalog_ohne_randbedingungen
+           and erg_wand_gegenprobe.m_c_gesamt > 0.0,
+           f"M_c={erg_wand_gegenprobe.m_c_gesamt:.3f}")
 
     # Gegenrichtung zur Gegenprobe: floor_suspended BLEIBT ausgeschlossen. Die
     # Decke gegen einen beluefteten Kriechkeller ist ein Bauteil zu einem
@@ -449,6 +508,47 @@ def main() -> int:
            erg_kriech.nicht_anwendbar_code
            == "zu_unbeheizten_nebenraeumen_und_kellern",
            str(erg_kriech.nicht_anwendbar_code))
+
+    # --- 14c. Die auskragende Decke gegen Aussenluft (19.09.2026) ---------
+    # Durchfahrt, Erker, ausgekragtes Geschoss — ein voellig normales Bauteil
+    # (DIN V 18599-2 Tab. 5 Z. 1 fuehrt "Decke ueber Aussenluft" neben
+    # Aussenwand, Fenster und Dach). 5.2.1 schliesst sie NICHT aus. Tabelle A.3
+    # nennt sie aber auch nicht: die Wand-Zeile sagt "Waende", ihre
+    # Decken-Haelfte sagt "unter nicht ausgebauten Dachraeumen". Beides muss im
+    # Ergebnis sichtbar sein — sonst sieht die Luecke aus wie ein Verbot.
+    erg_auskragend = berechne(fall_b, materialien={}, element_type="floor",
+                              adjacency_type="exterior")
+    pruefe("T-A.3: auskragende Decke gegen Aussenluft ist NICHT ausgeschlossen",
+           erg_auskragend.nicht_anwendbar_code is None,
+           str(erg_auskragend.nicht_anwendbar_code))
+    pruefe("T-A.3: sie ist aber auch nicht abgedeckt -> benannte Luecke",
+           erg_auskragend.katalogluecke_code == "keine_randbedingungen"
+           and erg_auskragend.m_c_gesamt == 0.0,
+           f"code={erg_auskragend.katalogluecke_code} "
+           f"M_c={erg_auskragend.m_c_gesamt}")
+    pruefe("T-A.3: sie landet NICHT mehr im Fehlerpfad",
+           erg_auskragend.ok and erg_auskragend.fehler == [],
+           str(erg_auskragend.fehler))
+    # Der Befund steht im KATALOG, nicht nur im Testkommentar. Sonst ist er beim
+    # naechsten Leser wieder eine offene Frage.
+    bereich = _method_scope()
+    im_geltungsbereich = {f.get("code")
+                          for f in bereich.get("explicitly_in_scope", [])}
+    pruefe("T-A.3: der Befund ist im Katalog festgeschrieben, nicht nur im Code",
+           "decke_gegen_aussenluft" in im_geltungsbereich,
+           str(sorted(im_geltungsbereich)))
+    # Und die Gegenprobe, die den ganzen Block traegt: was in
+    # explicitly_in_scope steht, darf nicht gleichzeitig ausgeschlossen sein.
+    # Ein Katalog, der sich selbst widerspricht, ist schlimmer als einer, der
+    # schweigt.
+    widerspruch = []
+    for fall in bereich.get("explicitly_in_scope", []):
+        for et in (fall.get("applies_to_element_type") or [None]):
+            for adj in (fall.get("applies_to_adjacency") or [None]):
+                if nicht_anwendbar(et, adj) is not None:
+                    widerspruch.append((fall.get("code"), et, adj))
+    pruefe("method_scope: kein Fall steht zugleich drin und draussen",
+           widerspruch == [], str(widerspruch))
 
     # --- 14b. Anwendungsgrenzen mit Schwellwert (5.2.1) -------------------
     # Zwei Spiegelstriche haengen an Zahlen statt an der Bauteilsituation:

@@ -51,6 +51,21 @@ WAS DIESES MODUL NICHT KANN, bewusst:
     will, teilt dicke Schichten in mehrere Teilschichten auf; das Ergebnis
     konvergiert dann gegen den stetigen Verlauf. Bekannte Eigenschaft des
     Verfahrens, keine Abweichung von der Norm.
+  - Bauteilsituationen, fuer die Tabelle A.3 keine Zeile fuehrt (Bauteil zum
+    niedrig beheizten Raum, zur anderen oder gleichen Zone, zum
+    Nachbargebaeude, auskragende Decke gegen Aussenluft). Seit 19.09.2026
+    meldet das Modul dafuer die BENANNTE KATALOGLUECKE
+    (Ergebnis.katalogluecke_code) statt still mit den Randbedingungen eines
+    fremden Falls zu rechnen. Bis dahin bekam die Wand zum Treppenhaus das
+    Aussenklima der Tauperiode und ein Ergebnis, das wie ein Nachweis aussah.
+
+DREI NICHT-ERGEBNISSE, DIE NICHT DASSELBE SIND — und deshalb getrennte Felder
+haben, weil nur das mittlere schliessbar ist:
+
+  Ergebnis.fehler                 Etwas ist kaputt (Eingabe, Overlay, Katalog).
+  Ergebnis.katalogluecke_code     Die Norm laesst das Verfahren zu, der Katalog
+                                  fuehrt fuer den Fall keine Randbedingungen.
+  Ergebnis.nicht_anwendbar_code   Die Norm schliesst das Verfahren aus (5.2.1).
 
 Aufruf:
     python3 tools/tauwasser.py --construction WALL_EXT_BRICK_WDVS_160
@@ -296,6 +311,101 @@ def lade_randbedingungen() -> Katalogwerte:
     return kw
 
 
+# Die beiden Periodenarten aus Tabelle A.3. Der code eines Eintrags BEGINNT mit
+# der Periodenart — daran haengt die Zuordnung, nicht an der Reihenfolge in
+# entries[].
+PERIODENARTEN = ("tauperiode", "verdunstungsperiode")
+
+PERIODENNAME = {
+    "tauperiode": "Tauperiode (Dezember bis Februar)",
+    "verdunstungsperiode": "Verdunstungsperiode (Juni bis August)",
+}
+
+
+@dataclass
+class Periodenwahl:
+    """
+    Ergebnis der Auswahl aus Tabelle A.3 — mit Begruendung, wenn nichts passt.
+
+    DREI ZUSTAENDE, und genau dafuer gibt es diesen Typ:
+
+      Treffer         Ein Eintrag passt. Er steht in tauperiode bzw.
+                      verdunstungsperiode.
+      ohne_treffer    Der Katalog fuehrt Eintraege dieser Periodenart, aber
+                      KEINER passt auf die Bauteilsituation. Tabelle A.3
+                      schweigt zu diesem Fall — eine KATALOGLUECKE.
+      ohne_eintraege  Der Katalog fuehrt fuer die Periodenart ueberhaupt keinen
+                      Eintrag. Das ist ein Katalogdefekt, kein fachliches
+                      Urteil, und gehoert in den Fehlerpfad.
+
+    WARUM DIE UNTERSCHEIDUNG: bis zum 19.09.2026 gab es sie nicht. Fand sich
+    kein passender Eintrag, nahm die Auswahl still den ALLGEMEINSTEN — und eine
+    Wand zum niedrig beheizten Treppenhaus wurde mit dem Aussenklima der
+    Tauperiode (-5 Grad C) gerechnet. Das Ergebnis sah aus wie ein Nachweis.
+    Ein Nachweis mit falschem Aussenklima ist schlimmer als keiner.
+    """
+    tauperiode: Randbedingungen | None = None
+    verdunstungsperiode: Randbedingungen | None = None
+    ohne_treffer: list = field(default_factory=list)
+    ohne_eintraege: list = field(default_factory=list)
+
+    @property
+    def vollstaendig(self) -> bool:
+        return (self.tauperiode is not None
+                and self.verdunstungsperiode is not None)
+
+
+def periodenwahl(
+    kw: Katalogwerte,
+    element_type: str | None = None,
+    adjacency_type: str | None = None,
+    roof_exposure: str | None = None,
+    room_occupancy: str | None = None,
+) -> Periodenwahl:
+    """
+    Tau- und Verdunstungsperiode fuer eine Bauteilsituation, mit Begruendung.
+
+    Tabelle A.3 fuehrt fuer die Verdunstungsperiode MEHRERE Zeilen: Waende und
+    Decken unter nicht ausgebauten Dachraeumen sowie verschattete oder helle
+    Daecher auf der einen Seite, unverschattete Daecher mit dunkler Deckung oder
+    Abdichtung auf der anderen. Sie unterscheiden sich im Saettigungsdampfdruck
+    im Tauwasserbereich. Deshalb reicht "nimm die erste Verdunstungsperiode"
+    nicht — es gewinnt der SPEZIELLSTE passende Eintrag. Der Katalog sagt das
+    seit dem 19.09.2026 auch selbst: moisture_conditions fuehrt einen
+    selection-Block mit strategy='most_specific', und
+    scripts/check-catalog-selection.py laesst keinen Gleichstand durch. Die
+    Reihenfolge in entries[] ist damit bedeutungslos — sie war nie ein
+    tragfaehiger Schutz, denn sortiert ein Konsument die Eintraege, kehrt sie
+    sich um.
+
+    PASST KEIN EINTRAG, WIRD NICHT GERATEN. Es gibt hier ausdruecklich KEINEN
+    Rueckfall mehr auf den allgemeinsten Eintrag. Die applies_to_*-Listen sind
+    eine Zuordnung, kein Ausschlusskriterium — wofuer das Verfahren gar nicht
+    gilt, steht im Block method_scope und wird in berechne() geprueft. Wo die
+    Norm das Verfahren zulaesst, Tabelle A.3 aber keine Zeile fuehrt (Bauteil
+    zum niedrig beheizten Raum, zur anderen Zone, zum Nachbargebaeude,
+    auskragende Decke gegen Aussenluft), ist die richtige Antwort "der Katalog
+    fuehrt dafuer keine Randbedingungen" — nicht die Zahl eines fremden Falls.
+
+    Der Aufrufer sieht den Unterschied an ohne_treffer (Luecke) gegen
+    ohne_eintraege (Defekt).
+    """
+    wahl = Periodenwahl()
+    for art in PERIODENARTEN:
+        kandidaten = [r for r in kw.perioden.values() if r.code.startswith(art)]
+        if not kandidaten:
+            wahl.ohne_eintraege.append(art)
+            continue
+        passend = [r for r in kandidaten
+                   if r.passt(element_type, adjacency_type, roof_exposure,
+                              room_occupancy)]
+        if not passend:
+            wahl.ohne_treffer.append(art)
+            continue
+        setattr(wahl, art, max(passend, key=lambda r: (r.spezifitaet, r.code)))
+    return wahl
+
+
 def waehle_perioden(
     kw: Katalogwerte,
     element_type: str | None = None,
@@ -304,47 +414,50 @@ def waehle_perioden(
     room_occupancy: str | None = None,
 ) -> tuple[Randbedingungen | None, Randbedingungen | None]:
     """
-    Tau- und Verdunstungsperiode fuer eine Bauteilsituation.
+    Duenne Huelle um periodenwahl() mit der alten Tupel-Signatur.
 
-    Tabelle A.3 fuehrt fuer die Verdunstungsperiode MEHRERE Zeilen: Waende und
-    Decken unter nicht ausgebauten Dachraeumen sowie verschattete oder helle
-    Daecher auf der einen Seite, unverschattete Daecher mit dunkler Deckung oder
-    Abdichtung auf der anderen. Sie unterscheiden sich im Saettigungsdampfdruck
-    im Tauwasserbereich. Deshalb reicht "nimm die erste Verdunstungsperiode"
-    nicht mehr — es gewinnt der SPEZIELLSTE passende Eintrag. Der Katalog sagt
-    das seit dem 19.09.2026 auch selbst: moisture_conditions fuehrt einen
-    selection-Block mit strategy='most_specific', und
-    scripts/check-catalog-selection.py laesst keinen Gleichstand durch. Die
-    Reihenfolge in entries[] ist damit bedeutungslos — sie war nie ein
-    tragfaehiger Schutz, denn sortiert ein Konsument die Eintraege, kehrt sie
-    sich um.
-
-    Findet sich kein passender Eintrag, faellt die Auswahl auf den
-    ALLGEMEINSTEN Eintrag der jeweiligen Periode zurueck — den mit den wenigsten
-    Einschraenkungen, bei Gleichstand nach code. Bis zum 19.09.2026 stand hier
-    kandidaten[0], also der erste in Dateireihenfolge; das war derselbe Fehler
-    wie der Reihenfolge-Hinweis im Katalog, nur an der anderen Stelle. Ein
-    Rueckfall darf nicht davon abhaengen, wie jemand die Datei sortiert hat.
-
-    Die applies_to_*-Listen sind eine Zuordnungshilfe, kein Ausschlusskriterium
-    — wofuer das Verfahren gar nicht gilt, steht im Block method_scope und wird
-    in berechne() geprueft. Beispiel: ein Bauteil zu einem niedrig beheizten
-    Raum ist nach 5.2.1 NICHT ausgeschlossen, Tabelle A.3 fuehrt fuer ihn aber
-    auch keine eigenen Klimarandbedingungen. Er landet deshalb hier im
-    Rueckfall auf dem allgemeinen Wand-Eintrag.
+    Bleibt erhalten, weil dieses Modul zu einem oeffentlichen Standard gehoert
+    und ein stiller Rueckgabetyp-Wechsel genau die Art Drift waere, gegen die
+    das Repo sonst Waechter baut. Wer die BEGRUENDUNG braucht, warum None
+    zurueckkommt, nimmt periodenwahl().
     """
-    def auswahl(art: str) -> Randbedingungen | None:
-        kandidaten = [r for r in kw.perioden.values() if r.code.startswith(art)]
-        if not kandidaten:
-            return None
-        passend = [r for r in kandidaten
-                   if r.passt(element_type, adjacency_type, roof_exposure,
-                              room_occupancy)]
-        if not passend:
-            return min(kandidaten, key=lambda r: (r.spezifitaet, r.code))
-        return max(passend, key=lambda r: (r.spezifitaet, r.code))
+    wahl = periodenwahl(kw, element_type, adjacency_type, roof_exposure,
+                        room_occupancy)
+    return wahl.tauperiode, wahl.verdunstungsperiode
 
-    return auswahl("tauperiode"), auswahl("verdunstungsperiode")
+
+def katalogluecke_text(
+    perioden: list,
+    element_type: str | None,
+    adjacency_type: str | None,
+    roof_exposure: str | None = None,
+    room_occupancy: str | None = None,
+) -> str:
+    """
+    Klartext fuer die benannte Katalogluecke.
+
+    Bewusst in derselben Schaerfe formuliert wie das Urteil aus
+    nicht_anwendbar() — und ausdruecklich davon abgegrenzt. Der Unterschied
+    traegt: "normativ nicht vorgesehen" ist eine Festlegung der Norm und bleibt
+    so; "der Katalog fuehrt keine Randbedingungen" ist eine Luecke, die jemand
+    schliessen kann, sobald eine Quelle Werte hergibt. Wer beides gleich
+    behandelt, verliert genau die Information, die man zum Schliessen braucht.
+    """
+    lage = [f"element_type={element_type!r}", f"adjacency_type={adjacency_type!r}"]
+    if roof_exposure is not None:
+        lage.append(f"roof_exposure={roof_exposure!r}")
+    if room_occupancy is not None:
+        lage.append(f"room_occupancy={room_occupancy!r}")
+    fehlend = " und ".join(PERIODENNAME.get(p, p) for p in perioden)
+    return (
+        f"Fuer diese Bauteilsituation ({', '.join(lage)}) fuehrt der Katalog "
+        f"moisture_conditions keine Randbedingungen — DIN 4108-3 Tabelle A.3 "
+        f"nennt sie fuer die {fehlend} nicht. Die Anwendungsgrenzen nach 5.2.1 "
+        f"greifen hier NICHT; was fehlt, sind die Klimawerte. Das ist eine "
+        f"KATALOGLUECKE, keine Festlegung der Norm — deshalb steht hier keine "
+        f"Zahl: sie waere geraten. Solange die Luecke offen ist, fuehrt der Weg "
+        f"ueber DIN 4108-3, Anhang D."
+    )
 
 
 @lru_cache(maxsize=1)
@@ -899,6 +1012,16 @@ class Ergebnis:
     # nicht anzuwenden ist. KEIN Fehler — ein Fehler hiesse "etwas ist kaputt",
     # hier ist die Norm schlicht nicht zustaendig.
     nicht_anwendbar_code: str | None = None
+    # Gesetzt, wenn die Norm das Verfahren hier ZULAESST, Tabelle A.3 fuer diese
+    # Bauteilsituation aber keine Klimarandbedingungen fuehrt. Bewusst von
+    # nicht_anwendbar_code GETRENNT und nicht in fehler[]: einmal sagt die Norm
+    # "nicht vorgesehen", einmal schweigt der Katalog, und beides ist etwas
+    # anderes als "kaputt". Wer die drei gleich behandelt, verliert die
+    # Information, die man zum Schliessen der Luecke braucht.
+    katalogluecke_code: str | None = None
+    # Welche Periodenart(en) der Katalog nicht fuehrt. Leer, solange
+    # katalogluecke_code None ist.
+    katalogluecke_perioden: list = field(default_factory=list)
     # Anwendungsgrenzen aus 5.2.1, die an einem Schwellwert haengen und mit den
     # vorliegenden Angaben WEDER bejaht NOCH verneint werden konnten. Bewusst
     # nicht in warnungen[]: dort stehen Befunde zur Rechnung, hier steht eine
@@ -912,11 +1035,24 @@ class Ergebnis:
 
     @property
     def normativ_nicht_vorgesehen(self) -> bool:
+        """Die Norm schliesst das Verfahren fuer diesen Fall aus (5.2.1)."""
         return self.nicht_anwendbar_code is not None
 
     @property
+    def katalog_ohne_randbedingungen(self) -> bool:
+        """
+        Die Norm laesst das Verfahren zu, der Katalog fuehrt aber keine Zeile.
+
+        Gegenstueck zu normativ_nicht_vorgesehen und ausdruecklich NICHT
+        dasselbe. Beide liefern kein Ergebnis, aber nur dieser Zustand ist
+        schliessbar.
+        """
+        return self.katalogluecke_code is not None
+
+    @property
     def nachweis_erfuellt(self) -> bool | None:
-        if self.fehler or self.nicht_anwendbar_code is not None:
+        if (self.fehler or self.nicht_anwendbar_code is not None
+                or self.katalogluecke_code is not None):
             return None
         if self.fall == "keine_kondensation":
             return True
@@ -977,13 +1113,33 @@ def berechne(
         erg.fehler.extend(kw.fehler)
         return erg
 
-    standard_tau, standard_verd = waehle_perioden(
-        kw, element_type, adjacency_type, roof_exposure, room_occupancy)
-    rb_tau = rb_tau or standard_tau
-    rb_verdunstung = rb_verdunstung or standard_verd
-    if rb_tau is None or rb_verdunstung is None:
-        erg.fehler.append("Tau- oder Verdunstungsperiode fehlt im Katalog "
-                          "moisture_conditions")
+    wahl = periodenwahl(kw, element_type, adjacency_type, roof_exposure,
+                        room_occupancy)
+    rb_tau = rb_tau or wahl.tauperiode
+    rb_verdunstung = rb_verdunstung or wahl.verdunstungsperiode
+
+    # Fehlt eine Periode, sind ZWEI Ursachen zu unterscheiden. Ein Katalog ohne
+    # jeden Eintrag der Periodenart ist kaputt — Fehlerpfad. Ein Katalog MIT
+    # Eintraegen, von denen keiner passt, schweigt zu dieser Bauteilsituation —
+    # benannte Luecke, kein Fehler. Vorher landete beides im selben
+    # fehler[]-Eintrag, und davor rechnete der Luecken-Fall sogar mit den
+    # Randbedingungen eines fremden Falls weiter.
+    fehlt = [art for art, rb in (("tauperiode", rb_tau),
+                                 ("verdunstungsperiode", rb_verdunstung))
+             if rb is None]
+    defekt = [art for art in fehlt if art in wahl.ohne_eintraege]
+    if defekt:
+        erg.fehler.append(
+            "Katalog moisture_conditions fuehrt keinen einzigen Eintrag fuer "
+            + " und ".join(PERIODENNAME[a] for a in defekt)
+            + " — der Katalog ist unvollstaendig, nicht das Bauteil."
+        )
+        return erg
+    if fehlt:
+        erg.katalogluecke_code = "keine_randbedingungen"
+        erg.katalogluecke_perioden = list(fehlt)
+        erg.bewertung = katalogluecke_text(
+            fehlt, element_type, adjacency_type, roof_exposure, room_occupancy)
         return erg
 
     luftschichten = lade_luftschichten()
@@ -1141,6 +1297,14 @@ def main() -> int:
                    help="Dachoberflaeche nach DIN 4108-3 5.2.1 — entscheidet "
                         "ueber den Saettigungsdampfdruck im Tauwasserbereich "
                         "der Verdunstungsperiode")
+    # Ohne diese Angabe war die Zeile fuer das unverschattete dunkle Dach ueber
+    # die CLI gar nicht erreichbar: sie fordert zusaetzlich den Halbsatz "die
+    # Aufenthaltsraeume gegen Aussenluft abschliessen".
+    p.add_argument("--room-occupancy", default=None,
+                   choices=["habitable", "non_habitable"],
+                   help="Nutzung des angrenzenden Raums nach DIN 4108-3 "
+                        "Tabelle A.3 — Voraussetzung der Dach-Zeile mit dem "
+                        "hoeheren Saettigungsdampfdruck")
     args = p.parse_args()
 
     hinweis = None
@@ -1165,16 +1329,32 @@ def main() -> int:
 
     erg = berechne(layers, element_type=args.element_type,
                    adjacency_type=args.adjacency,
-                   roof_exposure=args.roof_exposure)
+                   roof_exposure=args.roof_exposure,
+                   room_occupancy=args.room_occupancy)
 
     print(f"Aufbau:       {name}")
     if hinweis:
         print(f"HINWEIS: {hinweis}")
+    # Die beiden Nicht-Ergebnisse werden ausdruecklich BENANNT und nicht
+    # gleich beschriftet — sonst sieht die Katalogluecke aus wie eine
+    # Normfestlegung und niemand kommt auf die Idee, sie zu schliessen.
+    if erg.normativ_nicht_vorgesehen:
+        print(f"NICHT ANWENDBAR ({erg.nicht_anwendbar_code}) — Festlegung der "
+              f"Norm")
+    elif erg.katalog_ohne_randbedingungen:
+        print(f"KATALOGLUECKE ({erg.katalogluecke_code}) — "
+              f"{', '.join(erg.katalogluecke_perioden)} nicht im Katalog")
     if erg.r_total:
         print(f"R_T:          {erg.r_total:.4f} (m2K)/W     "
               f"U = {erg.u_value} W/(m2K)")
         print(f"Summe s_d:    {erg.sd_total:.3f} m")
-    print(f"Fall:         {erg.fall}")
+    # Nur drucken, wo auch gerechnet wurde. 'Fall: keine_kondensation' ist der
+    # Feld-Standardwert und hat bei einem Normausschluss oder einer
+    # Katalogluecke nichts zu bedeuten — dort stand nie eine Glaser-
+    # Konstruktion dahinter, und die Zeile las sich wie ein Ergebnis.
+    if not (erg.normativ_nicht_vorgesehen or erg.katalog_ohne_randbedingungen
+            or erg.fehler):
+        print(f"Fall:         {erg.fall}")
     for i, (sd, th, pc) in enumerate(zip(erg.ebenen_sd, erg.ebenen_theta,
                                          erg.p_c), start=1):
         print(f"  Tauebene {i}: s_d = {sd:.3f} m, theta = {th:.2f} Grad C, "
