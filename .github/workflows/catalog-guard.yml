@@ -27,6 +27,7 @@ jobs:
           python scripts/build-usage-profiles-catalog.py --edition 2018-09
           python scripts/build-room-types-catalog.py
           python scripts/build-example-beispiel1.py
+          python scripts/build-example-quaderhaus.py
           python scripts/build-paths.py
           git diff --exit-code catalog/core examples/v4.0 schema/v4.0/paths.json \
             || (echo "Generierte Kataloge/Beispiele/Pfadliste weichen vom Commit ab -- Generator laufen lassen und committen." && exit 1)

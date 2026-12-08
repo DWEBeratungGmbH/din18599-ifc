@@ -1,0 +1,1502 @@
+{
+  "schema_info": {
+    "url": "https://din18599-ifc.de/schema/v4.0/sidecar",
+    "version": "4.0.1"
+  },
+  "meta": {
+    "project_name": "Quaderhaus (synthetisch)",
+    "building_uid": "quaderhaus-0000-0000-0000-000000000001",
+    "created_at": "2026-12-08T09:00:00Z",
+    "norm_editions": {
+      "din_18599": "2018-09",
+      "din_277": "2021-08",
+      "geg": "2024"
+    },
+    "true_north_offset_deg": 0.0,
+    "azimuth_reference": "geographic",
+    "ve_method": "approximation",
+    "source": {
+      "origin": "MANUAL",
+      "tool": "scripts/build-example-quaderhaus.py",
+      "tool_version": "1.0.0"
+    }
+  },
+  "input": {
+    "building": {
+      "type": "residential",
+      "subtype": "Synthetischer Quader, Golden fuer Schema 4.0.1",
+      "ngf_m2": 131.04,
+      "bgf_m2": 160.0,
+      "ve_m3": 344.16,
+      "envelope_area_m2": 365.2,
+      "storeys_above_ground": 1,
+      "storeys_below_ground": 1,
+      "terrain_elevation_m": -1.0
+    },
+    "storeys": [
+      {
+        "id": "S-KG",
+        "name": "Kellergeschoss",
+        "elevation_m": -3.0,
+        "height_m": 2.75,
+        "below_ground": true,
+        "levels": {
+          "structural_floor_bottom_m": -3.3,
+          "structural_floor_m": -3.0,
+          "finished_floor_m": -2.95,
+          "structural_ceiling_bottom_m": -0.2,
+          "structural_ceiling_top_m": 0.0
+        },
+        "footprint_outer": {
+          "z_m": -3.0,
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  10.0,
+                  0.0
+                ],
+                [
+                  10.0,
+                  8.0
+                ],
+                [
+                  0.0,
+                  8.0
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "S-EG",
+        "name": "Erdgeschoss",
+        "elevation_m": 0.0,
+        "height_m": 2.5,
+        "below_ground": false,
+        "levels": {
+          "structural_floor_m": 0.0,
+          "finished_floor_m": 0.05,
+          "structural_ceiling_bottom_m": 2.55,
+          "structural_ceiling_top_m": 2.75,
+          "finished_floor_above_m": 2.8
+        },
+        "footprint_outer": {
+          "z_m": 0.0,
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  10.0,
+                  0.0
+                ],
+                [
+                  10.0,
+                  8.0
+                ],
+                [
+                  0.0,
+                  8.0
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "id": "R-KG-01",
+        "dwe_uid": "QH-R-KG-01",
+        "name": "Keller",
+        "number": "K.01",
+        "storey_ref": "S-KG",
+        "room_type_ref": "WOHNRAUM",
+        "zone_memberships": [
+          {
+            "zone_type": "thermal",
+            "zone_id": "Z-THERM-01"
+          },
+          {
+            "zone_type": "dwelling_unit",
+            "zone_id": "Z-WE1"
+          }
+        ],
+        "heating_status": "heated",
+        "area_ngf_m2": 66.24,
+        "height_m": 2.75,
+        "volume_ve_m3": 182.16,
+        "footprint_structural": {
+          "z_m": -3.0,
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.4,
+                  0.4
+                ],
+                [
+                  9.6,
+                  0.4
+                ],
+                [
+                  9.6,
+                  7.6
+                ],
+                [
+                  0.4,
+                  7.6
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "R-EG-01",
+        "dwe_uid": "QH-R-EG-01",
+        "name": "Wohnraum West",
+        "number": "1.01",
+        "storey_ref": "S-EG",
+        "room_type_ref": "WOHNRAUM",
+        "zone_memberships": [
+          {
+            "zone_type": "thermal",
+            "zone_id": "Z-THERM-01"
+          },
+          {
+            "zone_type": "dwelling_unit",
+            "zone_id": "Z-WE1"
+          }
+        ],
+        "heating_status": "heated",
+        "area_ngf_m2": 32.4,
+        "height_m": 2.5,
+        "volume_ve_m3": 81.0,
+        "footprint_structural": {
+          "z_m": 0.0,
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.4,
+                  0.4
+                ],
+                [
+                  4.9,
+                  0.4
+                ],
+                [
+                  4.9,
+                  7.6
+                ],
+                [
+                  0.4,
+                  7.6
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "R-EG-02",
+        "dwe_uid": "QH-R-EG-02",
+        "name": "Wohnraum Ost",
+        "number": "1.02",
+        "storey_ref": "S-EG",
+        "room_type_ref": "WOHNRAUM",
+        "zone_memberships": [
+          {
+            "zone_type": "thermal",
+            "zone_id": "Z-THERM-01"
+          },
+          {
+            "zone_type": "dwelling_unit",
+            "zone_id": "Z-WE1"
+          }
+        ],
+        "heating_status": "heated",
+        "area_ngf_m2": 32.4,
+        "height_m": 2.5,
+        "volume_ve_m3": 81.0,
+        "footprint_structural": {
+          "z_m": 0.0,
+          "polygons": [
+            {
+              "outer": [
+                [
+                  5.1,
+                  0.4
+                ],
+                [
+                  9.6,
+                  0.4
+                ],
+                [
+                  9.6,
+                  7.6
+                ],
+                [
+                  5.1,
+                  7.6
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "zones": [
+      {
+        "id": "Z-THERM-01",
+        "name": "Beheizte Zone",
+        "zone_type": "thermal",
+        "usage_profile_ref": "WG_R2",
+        "conditioned": true,
+        "area_m2": 131.04
+      },
+      {
+        "id": "Z-WE1",
+        "name": "Wohneinheit 1",
+        "zone_type": "dwelling_unit"
+      }
+    ],
+    "element_groups": [
+      {
+        "id": "AW-S",
+        "name": "AW-S",
+        "element_type": "wall",
+        "fingerprint": {
+          "normal_x": 0,
+          "normal_y": -1,
+          "normal_z": 0,
+          "dist_m": 0.0,
+          "coordinate_system": "project",
+          "tolerance": {
+            "angle_tolerance_deg": 1.0,
+            "dist_tolerance_m": 0.02
+          }
+        }
+      },
+      {
+        "id": "AW-N",
+        "name": "AW-N",
+        "element_type": "wall",
+        "fingerprint": {
+          "normal_x": 0,
+          "normal_y": 1,
+          "normal_z": 0,
+          "dist_m": 8.0,
+          "coordinate_system": "project",
+          "tolerance": {
+            "angle_tolerance_deg": 1.0,
+            "dist_tolerance_m": 0.02
+          }
+        }
+      },
+      {
+        "id": "AW-W",
+        "name": "AW-W",
+        "element_type": "wall",
+        "fingerprint": {
+          "normal_x": -1,
+          "normal_y": 0,
+          "normal_z": 0,
+          "dist_m": 0.0,
+          "coordinate_system": "project",
+          "tolerance": {
+            "angle_tolerance_deg": 1.0,
+            "dist_tolerance_m": 0.02
+          }
+        }
+      },
+      {
+        "id": "AW-O",
+        "name": "AW-O",
+        "element_type": "wall",
+        "fingerprint": {
+          "normal_x": 1,
+          "normal_y": 0,
+          "normal_z": 0,
+          "dist_m": 10.0,
+          "coordinate_system": "project",
+          "tolerance": {
+            "angle_tolerance_deg": 1.0,
+            "dist_tolerance_m": 0.02
+          }
+        }
+      },
+      {
+        "id": "IW-01",
+        "name": "IW-01",
+        "element_type": "wall",
+        "fingerprint": {
+          "normal_x": 1,
+          "normal_y": 0,
+          "normal_z": 0,
+          "dist_m": 5.0,
+          "coordinate_system": "project",
+          "tolerance": {
+            "angle_tolerance_deg": 1.0,
+            "dist_tolerance_m": 0.02
+          }
+        }
+      },
+      {
+        "id": "BP-KG",
+        "name": "BP-KG",
+        "element_type": "slab_basement",
+        "fingerprint": {
+          "normal_x": 0,
+          "normal_y": 0,
+          "normal_z": -1,
+          "dist_m": 3.3,
+          "coordinate_system": "project",
+          "tolerance": {
+            "angle_tolerance_deg": 1.0,
+            "dist_tolerance_m": 0.02
+          }
+        }
+      },
+      {
+        "id": "DE-KG",
+        "name": "DE-KG",
+        "element_type": "ceiling",
+        "fingerprint": {
+          "normal_x": 0,
+          "normal_y": 0,
+          "normal_z": 1,
+          "dist_m": 0.0,
+          "coordinate_system": "project",
+          "tolerance": {
+            "angle_tolerance_deg": 1.0,
+            "dist_tolerance_m": 0.02
+          }
+        }
+      },
+      {
+        "id": "DA-01",
+        "name": "DA-01",
+        "element_type": "roof",
+        "fingerprint": {
+          "normal_x": 0,
+          "normal_y": 0,
+          "normal_z": 1,
+          "dist_m": 2.75,
+          "coordinate_system": "project",
+          "tolerance": {
+            "angle_tolerance_deg": 1.0,
+            "dist_tolerance_m": 0.02
+          }
+        }
+      }
+    ],
+    "boundaries": [
+      {
+        "id": "B-KG-S-ERD",
+        "element_group_ref": "AW-S",
+        "space_a": "R-KG-01",
+        "space_b": null,
+        "adjacency_type": "ground_basement_heated",
+        "measurement_reference": "outer",
+        "area_18599": 20.0,
+        "tilt": 90.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.0,
+                  0.0,
+                  -3.0
+                ],
+                [
+                  10.0,
+                  0.0,
+                  -3.0
+                ],
+                [
+                  10.0,
+                  0.0,
+                  -1.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  -1.0
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ]
+        },
+        "source_element": {
+          "source_id": "Twkrm_DdKeA8IfSlyqFhN1",
+          "source_kind": "ifc_guid"
+        },
+        "section_key": "ground",
+        "orientation": 180.0
+      },
+      {
+        "id": "B-KG-S-AUS",
+        "element_group_ref": "AW-S",
+        "space_a": "R-KG-01",
+        "space_b": null,
+        "adjacency_type": "exterior",
+        "measurement_reference": "outer",
+        "area_18599": 10.0,
+        "tilt": 90.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.0,
+                  0.0,
+                  -1.0
+                ],
+                [
+                  10.0,
+                  0.0,
+                  -1.0
+                ],
+                [
+                  10.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ]
+        },
+        "source_element": {
+          "source_id": "Twkrm_DdKeA8IfSlyqFhN1",
+          "source_kind": "ifc_guid"
+        },
+        "section_key": "exterior",
+        "orientation": 180.0
+      },
+      {
+        "id": "B-KG-N-ERD",
+        "element_group_ref": "AW-N",
+        "space_a": "R-KG-01",
+        "space_b": null,
+        "adjacency_type": "ground_basement_heated",
+        "measurement_reference": "outer",
+        "area_18599": 20.0,
+        "tilt": 90.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.0,
+                  8.0,
+                  -1.0
+                ],
+                [
+                  10.0,
+                  8.0,
+                  -1.0
+                ],
+                [
+                  10.0,
+                  8.0,
+                  -3.0
+                ],
+                [
+                  0.0,
+                  8.0,
+                  -3.0
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        "source_element": {
+          "source_id": "vw7gNsZOujeXVDIdMqEXD1",
+          "source_kind": "ifc_guid"
+        },
+        "section_key": "ground",
+        "orientation": 0.0
+      },
+      {
+        "id": "B-KG-N-AUS",
+        "element_group_ref": "AW-N",
+        "space_a": "R-KG-01",
+        "space_b": null,
+        "adjacency_type": "exterior",
+        "measurement_reference": "outer",
+        "area_18599": 10.0,
+        "tilt": 90.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.0,
+                  8.0,
+                  0.0
+                ],
+                [
+                  10.0,
+                  8.0,
+                  0.0
+                ],
+                [
+                  10.0,
+                  8.0,
+                  -1.0
+                ],
+                [
+                  0.0,
+                  8.0,
+                  -1.0
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        "source_element": {
+          "source_id": "vw7gNsZOujeXVDIdMqEXD1",
+          "source_kind": "ifc_guid"
+        },
+        "section_key": "exterior",
+        "orientation": 0.0
+      },
+      {
+        "id": "B-KG-W-ERD",
+        "element_group_ref": "AW-W",
+        "space_a": "R-KG-01",
+        "space_b": null,
+        "adjacency_type": "ground_basement_heated",
+        "measurement_reference": "outer",
+        "area_18599": 16.0,
+        "tilt": 90.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.0,
+                  0.0,
+                  -1.0
+                ],
+                [
+                  0.0,
+                  8.0,
+                  -1.0
+                ],
+                [
+                  0.0,
+                  8.0,
+                  -3.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  -3.0
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ]
+        },
+        "source_element": {
+          "source_id": "tA8fKpMJCzRRIfH7YSiK62",
+          "source_kind": "ifc_guid"
+        },
+        "section_key": "ground",
+        "orientation": 270.0
+      },
+      {
+        "id": "B-KG-W-AUS",
+        "element_group_ref": "AW-W",
+        "space_a": "R-KG-01",
+        "space_b": null,
+        "adjacency_type": "exterior",
+        "measurement_reference": "outer",
+        "area_18599": 8.0,
+        "tilt": 90.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  8.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  8.0,
+                  -1.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  -1.0
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ]
+        },
+        "source_element": {
+          "source_id": "tA8fKpMJCzRRIfH7YSiK62",
+          "source_kind": "ifc_guid"
+        },
+        "section_key": "exterior",
+        "orientation": 270.0
+      },
+      {
+        "id": "B-KG-O-ERD",
+        "element_group_ref": "AW-O",
+        "space_a": "R-KG-01",
+        "space_b": null,
+        "adjacency_type": "ground_basement_heated",
+        "measurement_reference": "outer",
+        "area_18599": 16.0,
+        "tilt": 90.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  10.0,
+                  0.0,
+                  -3.0
+                ],
+                [
+                  10.0,
+                  8.0,
+                  -3.0
+                ],
+                [
+                  10.0,
+                  8.0,
+                  -1.0
+                ],
+                [
+                  10.0,
+                  0.0,
+                  -1.0
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ]
+        },
+        "source_element": {
+          "source_id": "RerWfwYNjhwoNf1QOG09d1",
+          "source_kind": "ifc_guid"
+        },
+        "section_key": "ground",
+        "orientation": 90.0
+      },
+      {
+        "id": "B-KG-O-AUS",
+        "element_group_ref": "AW-O",
+        "space_a": "R-KG-01",
+        "space_b": null,
+        "adjacency_type": "exterior",
+        "measurement_reference": "outer",
+        "area_18599": 8.0,
+        "tilt": 90.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  10.0,
+                  0.0,
+                  -1.0
+                ],
+                [
+                  10.0,
+                  8.0,
+                  -1.0
+                ],
+                [
+                  10.0,
+                  8.0,
+                  0.0
+                ],
+                [
+                  10.0,
+                  0.0,
+                  0.0
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ]
+        },
+        "source_element": {
+          "source_id": "RerWfwYNjhwoNf1QOG09d1",
+          "source_kind": "ifc_guid"
+        },
+        "section_key": "exterior",
+        "orientation": 90.0
+      },
+      {
+        "id": "B-KG-BODEN",
+        "element_group_ref": "BP-KG",
+        "space_a": "R-KG-01",
+        "space_b": null,
+        "adjacency_type": "ground_slab",
+        "measurement_reference": "outer",
+        "area_18599": 80.0,
+        "tilt": 180.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.0,
+                  8.0,
+                  -3.3
+                ],
+                [
+                  10.0,
+                  8.0,
+                  -3.3
+                ],
+                [
+                  10.0,
+                  0.0,
+                  -3.3
+                ],
+                [
+                  0.0,
+                  0.0,
+                  -3.3
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ]
+        },
+        "source_element": {
+          "source_id": "910001",
+          "source_kind": "revit_element_id"
+        },
+        "section_key": "ground"
+      },
+      {
+        "id": "B-DE-01",
+        "element_group_ref": "DE-KG",
+        "space_a": "R-KG-01",
+        "space_b": "R-EG-01",
+        "adjacency_type": "same_zone",
+        "measurement_reference": "axis",
+        "area_18599": 36.48,
+        "tilt": 0.0,
+        "relevant_18599": false,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.2,
+                  0.2,
+                  0.0
+                ],
+                [
+                  5.0,
+                  0.2,
+                  0.0
+                ],
+                [
+                  5.0,
+                  7.8,
+                  0.0
+                ],
+                [
+                  0.2,
+                  7.8,
+                  0.0
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "source_element": {
+          "source_id": "910002",
+          "source_kind": "revit_element_id"
+        },
+        "section_key": "room"
+      },
+      {
+        "id": "B-DE-02",
+        "element_group_ref": "DE-KG",
+        "space_a": "R-KG-01",
+        "space_b": "R-EG-02",
+        "adjacency_type": "same_zone",
+        "measurement_reference": "axis",
+        "area_18599": 36.48,
+        "tilt": 0.0,
+        "relevant_18599": false,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  5.0,
+                  0.2,
+                  0.0
+                ],
+                [
+                  9.8,
+                  0.2,
+                  0.0
+                ],
+                [
+                  9.8,
+                  7.8,
+                  0.0
+                ],
+                [
+                  5.0,
+                  7.8,
+                  0.0
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "source_element": {
+          "source_id": "910002",
+          "source_kind": "revit_element_id"
+        },
+        "section_key": "room"
+      },
+      {
+        "id": "B-EG-S-01",
+        "element_group_ref": "AW-S",
+        "space_a": "R-EG-01",
+        "space_b": null,
+        "adjacency_type": "exterior",
+        "measurement_reference": "outer",
+        "area_18599": 11.95,
+        "tilt": 90.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  5.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  5.0,
+                  0.0,
+                  2.75
+                ],
+                [
+                  0.0,
+                  0.0,
+                  2.75
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ]
+        },
+        "source_element": {
+          "source_id": "N3sYoYKO8xBsK9EqU2Sl02",
+          "source_kind": "ifc_guid"
+        },
+        "section_key": "exterior",
+        "orientation": 180.0,
+        "openings": [
+          {
+            "id": "O-910100",
+            "opening_type": "window",
+            "count": 1,
+            "width_m": 1.5,
+            "height_m": 1.2,
+            "area_m2": 1.8,
+            "measurement_rule": "clear_structural",
+            "ifc_guid": "PYhyTslcnKQeSHET4aTpJ2",
+            "sill_height_m": 0.9,
+            "geometry_3d": {
+              "coordinate_system": "project",
+              "polygons": [
+                {
+                  "outer": [
+                    [
+                      1.5,
+                      0.0,
+                      0.95
+                    ],
+                    [
+                      3.0,
+                      0.0,
+                      0.95
+                    ],
+                    [
+                      3.0,
+                      0.0,
+                      2.15
+                    ],
+                    [
+                      1.5,
+                      0.0,
+                      2.15
+                    ]
+                  ]
+                }
+              ],
+              "normal": [
+                0.0,
+                -1.0,
+                0.0
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "B-EG-S-02",
+        "element_group_ref": "AW-S",
+        "space_a": "R-EG-02",
+        "space_b": null,
+        "adjacency_type": "exterior",
+        "measurement_reference": "outer",
+        "area_18599": 13.75,
+        "tilt": 90.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  5.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  10.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  10.0,
+                  0.0,
+                  2.75
+                ],
+                [
+                  5.0,
+                  0.0,
+                  2.75
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ]
+        },
+        "source_element": {
+          "source_id": "N3sYoYKO8xBsK9EqU2Sl02",
+          "source_kind": "ifc_guid"
+        },
+        "section_key": "exterior",
+        "orientation": 180.0
+      },
+      {
+        "id": "B-EG-N-01",
+        "element_group_ref": "AW-N",
+        "space_a": "R-EG-01",
+        "space_b": null,
+        "adjacency_type": "exterior",
+        "measurement_reference": "outer",
+        "area_18599": 13.75,
+        "tilt": 90.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.0,
+                  8.0,
+                  2.75
+                ],
+                [
+                  5.0,
+                  8.0,
+                  2.75
+                ],
+                [
+                  5.0,
+                  8.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  8.0,
+                  0.0
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        "source_element": {
+          "source_id": "Z3is6$yDcVxLKTueAbV4d0",
+          "source_kind": "ifc_guid"
+        },
+        "section_key": "exterior",
+        "orientation": 0.0
+      },
+      {
+        "id": "B-EG-N-02",
+        "element_group_ref": "AW-N",
+        "space_a": "R-EG-02",
+        "space_b": null,
+        "adjacency_type": "exterior",
+        "measurement_reference": "outer",
+        "area_18599": 13.75,
+        "tilt": 90.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  5.0,
+                  8.0,
+                  2.75
+                ],
+                [
+                  10.0,
+                  8.0,
+                  2.75
+                ],
+                [
+                  10.0,
+                  8.0,
+                  0.0
+                ],
+                [
+                  5.0,
+                  8.0,
+                  0.0
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        "source_element": {
+          "source_id": "Z3is6$yDcVxLKTueAbV4d0",
+          "source_kind": "ifc_guid"
+        },
+        "section_key": "exterior",
+        "orientation": 0.0
+      },
+      {
+        "id": "B-EG-W-01",
+        "element_group_ref": "AW-W",
+        "space_a": "R-EG-01",
+        "space_b": null,
+        "adjacency_type": "exterior",
+        "measurement_reference": "outer",
+        "area_18599": 22.0,
+        "tilt": 90.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.0,
+                  0.0,
+                  2.75
+                ],
+                [
+                  0.0,
+                  8.0,
+                  2.75
+                ],
+                [
+                  0.0,
+                  8.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ]
+        },
+        "source_element": {
+          "source_id": "AOuiH0dTaUP5JXcZu1wuL0",
+          "source_kind": "ifc_guid"
+        },
+        "section_key": "exterior",
+        "orientation": 270.0
+      },
+      {
+        "id": "B-EG-O-02",
+        "element_group_ref": "AW-O",
+        "space_a": "R-EG-02",
+        "space_b": null,
+        "adjacency_type": "exterior",
+        "measurement_reference": "outer",
+        "area_18599": 22.0,
+        "tilt": 90.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  10.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  10.0,
+                  8.0,
+                  0.0
+                ],
+                [
+                  10.0,
+                  8.0,
+                  2.75
+                ],
+                [
+                  10.0,
+                  0.0,
+                  2.75
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ]
+        },
+        "source_element": {
+          "source_id": "fyyEvupgtOxdO1ThefacW1",
+          "source_kind": "ifc_guid"
+        },
+        "section_key": "exterior",
+        "orientation": 90.0
+      },
+      {
+        "id": "B-EG-IW",
+        "element_group_ref": "IW-01",
+        "space_a": "R-EG-01",
+        "space_b": "R-EG-02",
+        "adjacency_type": "same_zone",
+        "measurement_reference": "axis",
+        "area_18599": 20.9,
+        "tilt": 90.0,
+        "relevant_18599": false,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  5.0,
+                  0.2,
+                  0.0
+                ],
+                [
+                  5.0,
+                  7.8,
+                  0.0
+                ],
+                [
+                  5.0,
+                  7.8,
+                  2.75
+                ],
+                [
+                  5.0,
+                  0.2,
+                  2.75
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ]
+        },
+        "source_element": {
+          "source_id": "5jd_K5scKFwmUrcWiRy7i0",
+          "source_kind": "ifc_guid"
+        },
+        "section_key": "room",
+        "orientation": 90.0
+      },
+      {
+        "id": "B-DA-01",
+        "element_group_ref": "DA-01",
+        "space_a": "R-EG-01",
+        "space_b": null,
+        "adjacency_type": "exterior",
+        "measurement_reference": "outer",
+        "area_18599": 40.0,
+        "tilt": 0.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  0.0,
+                  0.0,
+                  2.75
+                ],
+                [
+                  5.0,
+                  0.0,
+                  2.75
+                ],
+                [
+                  5.0,
+                  8.0,
+                  2.75
+                ],
+                [
+                  0.0,
+                  8.0,
+                  2.75
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "source_element": {
+          "source_id": "910003",
+          "source_kind": "revit_element_id"
+        },
+        "section_key": "exterior"
+      },
+      {
+        "id": "B-DA-02",
+        "element_group_ref": "DA-01",
+        "space_a": "R-EG-02",
+        "space_b": null,
+        "adjacency_type": "exterior",
+        "measurement_reference": "outer",
+        "area_18599": 40.0,
+        "tilt": 0.0,
+        "relevant_18599": true,
+        "relevant_heizlast": true,
+        "geometry_3d": {
+          "coordinate_system": "project",
+          "polygons": [
+            {
+              "outer": [
+                [
+                  5.0,
+                  0.0,
+                  2.75
+                ],
+                [
+                  10.0,
+                  0.0,
+                  2.75
+                ],
+                [
+                  10.0,
+                  8.0,
+                  2.75
+                ],
+                [
+                  5.0,
+                  8.0,
+                  2.75
+                ]
+              ]
+            }
+          ],
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "source_element": {
+          "source_id": "910003",
+          "source_kind": "revit_element_id"
+        },
+        "section_key": "exterior"
+      }
+    ],
+    "openings_index": [
+      {
+        "opening_ref": "O-910100",
+        "boundary_ref": "B-EG-S-01",
+        "element_group_ref": "AW-S",
+        "room_ref": "R-EG-01",
+        "opening_type": "window",
+        "area_m2": 1.8,
+        "orientation": 180.0,
+        "tilt": 90.0,
+        "geg_reference_row": "2"
+      }
+    ]
+  }
+}
