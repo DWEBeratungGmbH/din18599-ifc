@@ -1,14 +1,14 @@
 {
   "generated_by": "scripts/build-paths.py",
   "schema_id": "https://din18599-ifc.de/schema/v4.0/sidecar",
-  "schema_version": "4.0.0",
+  "schema_version": "4.0.1",
   "notation": {
     "[]": "Array-Ebene",
     ".*": "offene Map (additionalProperties mit Schema)",
     ".{pattern:X}": "patternProperties, X ist der Regex"
   },
   "readonly_hinweis": "readonly=true kommt aus readOnly im Schema und vererbt sich auf den Teilbaum. Solche Pfade duerfen gelesen, aber nicht geschrieben werden — sie werden beim Export neu berechnet.",
-  "count": 642,
+  "count": 704,
   "paths": [
     {
       "path": "documents",
@@ -311,6 +311,71 @@
       "kind": "property"
     },
     {
+      "path": "input.boundaries[].geometry_3d",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].geometry_3d.coordinate_system",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].geometry_3d.normal",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].geometry_3d.normal[]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.boundaries[].geometry_3d.polygons",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].geometry_3d.polygons[]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.boundaries[].geometry_3d.polygons[].holes",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].geometry_3d.polygons[].holes[]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.boundaries[].geometry_3d.polygons[].holes[][]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.boundaries[].geometry_3d.polygons[].holes[][][]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.boundaries[].geometry_3d.polygons[].outer",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].geometry_3d.polygons[].outer[]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.boundaries[].geometry_3d.polygons[].outer[][]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
       "path": "input.boundaries[].ground",
       "readonly": false,
       "kind": "property"
@@ -376,6 +441,71 @@
       "kind": "property"
     },
     {
+      "path": "input.boundaries[].openings[].geometry_3d",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].openings[].geometry_3d.coordinate_system",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].openings[].geometry_3d.normal",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].openings[].geometry_3d.normal[]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.boundaries[].openings[].geometry_3d.polygons",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].openings[].geometry_3d.polygons[]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.boundaries[].openings[].geometry_3d.polygons[].holes",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].openings[].geometry_3d.polygons[].holes[]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.boundaries[].openings[].geometry_3d.polygons[].holes[][]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.boundaries[].openings[].geometry_3d.polygons[].holes[][][]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.boundaries[].openings[].geometry_3d.polygons[].outer",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].openings[].geometry_3d.polygons[].outer[]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.boundaries[].openings[].geometry_3d.polygons[].outer[][]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
       "path": "input.boundaries[].openings[].height_m",
       "readonly": false,
       "kind": "property"
@@ -383,6 +513,11 @@
     {
       "path": "input.boundaries[].openings[].id",
       "readonly": false,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].openings[].ifc_guid",
+      "readonly": true,
       "kind": "property"
     },
     {
@@ -436,6 +571,11 @@
       "kind": "property"
     },
     {
+      "path": "input.boundaries[].openings[].sill_height_m",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
       "path": "input.boundaries[].openings[].tilt",
       "readonly": false,
       "kind": "property"
@@ -463,6 +603,11 @@
     {
       "path": "input.boundaries[].relevant_heizlast",
       "readonly": false,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].section_key",
+      "readonly": true,
       "kind": "property"
     },
     {
@@ -498,6 +643,21 @@
     {
       "path": "input.boundaries[].shading.source",
       "readonly": false,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].source_element",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].source_element.source_id",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.boundaries[].source_element.source_kind",
+      "readonly": true,
       "kind": "property"
     },
     {
@@ -673,6 +833,11 @@
     {
       "path": "input.building.subtype",
       "readonly": false,
+      "kind": "property"
+    },
+    {
+      "path": "input.building.terrain_elevation_m",
+      "readonly": true,
       "kind": "property"
     },
     {
@@ -1211,6 +1376,61 @@
       "kind": "property"
     },
     {
+      "path": "input.rooms[].footprint_structural",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.rooms[].footprint_structural.polygons",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.rooms[].footprint_structural.polygons[]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.rooms[].footprint_structural.polygons[].holes",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.rooms[].footprint_structural.polygons[].holes[]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.rooms[].footprint_structural.polygons[].holes[][]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.rooms[].footprint_structural.polygons[].holes[][][]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.rooms[].footprint_structural.polygons[].outer",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.rooms[].footprint_structural.polygons[].outer[]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.rooms[].footprint_structural.polygons[].outer[][]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.rooms[].footprint_structural.z_m",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
       "path": "input.rooms[].heating_status",
       "readonly": false,
       "kind": "property"
@@ -1331,6 +1551,61 @@
       "kind": "property"
     },
     {
+      "path": "input.storeys[].footprint_outer",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.storeys[].footprint_outer.polygons",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.storeys[].footprint_outer.polygons[]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.storeys[].footprint_outer.polygons[].holes",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.storeys[].footprint_outer.polygons[].holes[]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.storeys[].footprint_outer.polygons[].holes[][]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.storeys[].footprint_outer.polygons[].holes[][][]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.storeys[].footprint_outer.polygons[].outer",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.storeys[].footprint_outer.polygons[].outer[]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.storeys[].footprint_outer.polygons[].outer[][]",
+      "readonly": true,
+      "kind": "array_item"
+    },
+    {
+      "path": "input.storeys[].footprint_outer.z_m",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
       "path": "input.storeys[].height_m",
       "readonly": false,
       "kind": "property"
@@ -1343,6 +1618,41 @@
     {
       "path": "input.storeys[].ifc_guid",
       "readonly": false,
+      "kind": "property"
+    },
+    {
+      "path": "input.storeys[].levels",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.storeys[].levels.finished_floor_above_m",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.storeys[].levels.finished_floor_m",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.storeys[].levels.structural_ceiling_bottom_m",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.storeys[].levels.structural_ceiling_top_m",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.storeys[].levels.structural_floor_bottom_m",
+      "readonly": true,
+      "kind": "property"
+    },
+    {
+      "path": "input.storeys[].levels.structural_floor_m",
+      "readonly": true,
       "kind": "property"
     },
     {

@@ -2,7 +2,7 @@
 
 > Offener Datenstandard für energetische Gebäudeakten. Ein `.dwe` transportiert
 > Geometrie und energetische Daten gemeinsam und bleibt dabei software-neutral.
-> **Stand:** 2026-07-21 · Schema v4.0 · Apache 2.0
+> **Stand:** 2026-12-08 · Schema v4.0 (aktuell 4.0.1, additiv) · Apache 2.0
 
 ---
 
@@ -43,10 +43,18 @@ Schemata: [`schema/v4.0/manifest.schema.json`](../schema/v4.0/manifest.schema.js
 Das ist keine Stilfrage, sondern die Lehre aus der Revit-Testphase:
 
 - **IFC-SpaceBoundaries sind unbrauchbar als Rechengrundlage.** Revit-Exporte liefern
-  sie notorisch lückenhaft — in den Test-IFCs: null Einträge. Die Angrenzungsmatrix
-  wird deshalb extern berechnet und lebt in `input.boundaries[]`. Das Manifest
-  schreibt das fest: `contents.model_ifc.space_boundaries.authoritative` ist ein
-  `const: false`.
+  sie lückenhaft und falsch: Wo sie vorhanden sind, sind es nur Level-1-Grenzen, sie
+  hängen nur an Wand, Tür und Fenster (Boden, Decke und Dach fehlen), liegen auf der
+  Raumoberfläche statt in der Maßbezugsebene und sind teils falsch typisiert. Manche
+  IFCs enthalten gar keine Räume. Die Angrenzungsmatrix wird deshalb extern berechnet
+  und lebt in `input.boundaries[]`. Das Manifest schreibt das fest:
+  `contents.model_ifc.space_boundaries.authoritative` ist ein `const: false`.
+  *Korrektur (Dezember 2026):* Die frühere Fassung stützte sich auf „null Einträge in
+  den Test-IFCs“. Das beruhte auf der Revit-Option `SpaceBoundaries = 0`, die nicht
+  wirkt; die API heißt `SpaceBoundaryLevel`. Das Urteil „das Sidecar ist die Wahrheit“
+  bleibt richtig, der Beleg war falsch. Ebenfalls nicht mehr tragfähig ist die Angabe
+  „IFC-Export verliert Räume (16 statt 31)“: Sie war eine Dateiverwechslung zweier
+  Testmodelle.
 - **Autorensystem-IDs sind kein Fachdaten-Anker.** Revit-`ElementId` und selbst
   `UniqueID` überleben Copy/Monitor, Workset-Bindung und Löschen-plus-Neuzeichnen
   nicht. Fachdaten hängen deshalb an der **Bauteilgruppe** (Ebenen-Fingerprint) und
@@ -130,6 +138,35 @@ Ein Raum gehört gleichzeitig einer thermischen Zone, einer Wohneinheit und ggf.
 Lüftungs-, Brandschutz- oder Akustikzone an. Die Zugehörigkeit steht **nur am Raum** —
 `zones[]` führt keine Mitgliederliste. Eine Kante, eine Richtung, keine
 widersprüchliche Doppelpflege.
+
+### Geometrie (ab 4.0.1)
+
+Ab 4.0.1 trägt der Sidecar die Geometrie, die die EVEBI-Übergabe-XML braucht. Alle
+Felder sind optional und `readOnly` (sie kommen aus dem Autorensystem):
+
+| Pfad | Inhalt |
+|---|---|
+| `boundaries[].geometry_3d` | Grenzfläche nach Maßbezug, **brutto**, Projektkoordinaten, Normale aus `space_a` heraus |
+| `boundaries[].source_element`, `.section_key` | Quell-Bauteil und Abschnitt: zusammen mit dem **ungeordneten** Raumpaar der stabile Schlüssel je Grenze |
+| `boundaries[].openings[].ifc_guid`, `.sill_height_m`, `.geometry_3d` | Öffnung: GUID, Brüstung ab OKFF0, Polygon in der Ebene der Grenze |
+| `storeys[].levels`, `.footprint_outer` | Niveaus (OKRD0, OKFF0, UKRD, OKRD, UK Bodenplatte, OKFF oben) und Außenfußabdruck |
+| `rooms[].footprint_structural` | Rohbau-Innenkontur auf OKRD0 |
+| `building.terrain_elevation_m` | Geländeoberkante |
+
+Die Geometrie gilt für den Maßbezug nach DIN 18599-1 Abschnitt 8, **nicht** für die
+Heizlast und nicht für raumseitige IFC-Grenzen. Welche Angrenzungsart `outer` oder
+`axis` bekommt, steht deklarativ im Katalog `adjacency_types`
+(`measurement_reference`); der Versatz selbst wird vom Erzeuger einmal angewandt,
+Generatoren wenden ihn nicht noch einmal an. Koordinaten: `coordinate_system:
+"project"` (ohne Nordrotation, die steht nur in `meta.true_north_offset_deg`), Meter,
+4 Nachkommastellen. Der Validator prüft sieben Regeln als Warnung (`GEOMETRY_*`,
+`OPENING_OUTSIDE_BOUNDARY`, `LEVELS_ORDER`, `SOURCE_KEY_DUPLICATE`). Referenz:
+[`examples/v4.0/quaderhaus-geometrie.json`](../examples/v4.0/quaderhaus-geometrie.json).
+
+**Schlüssel je Grenze:** (`source_element.source_id`, Raumpaar ohne Reihenfolge,
+`section_key`). `space_a` ist der wärmere Raum und kippt mit dem Heizstatus; ein
+Schlüssel mit fester Seite würde mitkippen. Ohne Gegenraum steht statt des zweiten
+Raums die Angrenzungsart. Eine Decke unter zwei Räumen ist deshalb kein Duplikat.
 
 ### Orientierung
 
@@ -227,6 +264,12 @@ nach Angrenzungsart (`aggregates.by_adjacency[]`).
 
 Praktisch: ein Re-Import ist ein **Merge auf Feldebene**, kein Ersetzen des `input`-Astes.
 `meta.source.origin` dokumentiert, woher der jeweilige Stand kommt.
+
+**Was überlebt:** EVEBI behält die IDs, die wir ihm mitgeben, als `sourceID` an
+Teilflächen, Elementen, Räumen, Geschossen und Zonen. Der Rückweg kann deshalb auf
+stabilen Quell-Schlüsseln aufsetzen (Schlüssel je Grenze, siehe §3 „Geometrie“),
+muss nicht über Namen zuordnen. Der frühere Satz „kein Bezug ins Autorensystem“
+gilt nur für die Zeile `member_elements[]`, nicht für die Schlüssel selbst.
 
 ### DWEapp
 

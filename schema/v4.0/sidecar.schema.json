@@ -3,7 +3,7 @@
   "$id": "https://din18599-ifc.de/schema/v4.0/sidecar",
   "title": "DIN 18599 Sidecar Schema v4.0",
   "description": "Sidecar-JSON des .dwe-Containers — Source of Truth fuer alle energetischen Daten. Greenfield-Neuentwurf gegenueber v3.x: Raum-Topologie ueber boundaries[] (Angrenzungsmatrix), element_groups[] als berechnete Bauteil-Zwischenebene mit stabilem Ebenen-Fingerprint, zone_memberships[] statt fester Zonen-Refs. Norm- und Katalogstaende werden explizit mitgefuehrt.",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "type": "object",
   "required": ["schema_info", "meta", "input"],
 
@@ -21,7 +21,7 @@
         "version": {
           "type": "string",
           "pattern": "^4\\.0\\.\\d+$",
-          "description": "Sidecar-Schema-Version (aktuell: 4.0.0)"
+          "description": "Sidecar-Schema-Version (aktuell: 4.0.1)"
         }
       }
     },
@@ -264,6 +264,12 @@
           }
         },
 
+        "terrain_elevation_m": {
+          "type": "number",
+          "readOnly": true,
+          "description": "Gelaendeoberkante [m] in Projekt-z (Revit: IND_Gelaende_Hoehe), einmal je Gebaeude. Grundlage fuer den Split der Grenzen an der Gelaendelinie (Wechsel exterior <-> ground_*). Neu in 4.0.1."
+        },
+
         "envelope_kpis": {
           "type": "object",
           "readOnly": true,
@@ -287,10 +293,28 @@
         "name":      { "type": "string" },
         "elevation_m": {
           "type": "number",
-          "description": "Hoehenlage OK Rohdecke ueber Projektbasis [m]"
+          "description": "Hoehe der Bezugsebene aus dem Autorensystem. Die Niveaus stehen in `levels`."
         },
         "height_m":  { "type": "number", "minimum": 0, "description": "Lichte Geschosshoehe [m]" },
-        "below_ground": { "type": "boolean" }
+        "below_ground": { "type": "boolean" },
+        "levels": {
+          "type": "object",
+          "readOnly": true,
+          "description": "Niveaus des Geschosses [m] in Projekt-z (Revit-Koordinaten, Meter, 4 Nachkommastellen). Kein Wert steht doppelt: Die Unterkante des untersten Geschosses steht in structural_floor_bottom_m, die Oberkante des obersten Fertigfussbodens in finished_floor_above_m; sonst gilt jeweils der Wert des Nachbargeschosses. Neu in 4.0.1.",
+          "properties": {
+            "structural_floor_m":          { "type": "number", "description": "OKRD0: Oberkante Rohdecke bzw. Bodenplatte dieses Geschosses" },
+            "finished_floor_m":            { "type": "number", "description": "OKFF0: Oberkante Fertigfussboden dieses Geschosses" },
+            "structural_ceiling_bottom_m": { "type": "number", "description": "UKRD: Unterkante der Rohdecke ueber diesem Geschoss" },
+            "structural_ceiling_top_m":    { "type": "number", "description": "OKRD: Oberkante der Rohdecke ueber diesem Geschoss" },
+            "structural_floor_bottom_m":   { "type": "number", "description": "NUR am untersten Geschoss: Unterkante Bodenplatte bzw. Rohdecke darunter. Darueber gilt structural_ceiling_bottom_m des Geschosses darunter." },
+            "finished_floor_above_m":      { "type": "number", "description": "NUR am obersten Geschoss: OKFF ueber dem Geschoss. Sonst gilt finished_floor_m des naechsten Geschosses." }
+          }
+        },
+        "footprint_outer": {
+          "$ref": "#/definitions/polygon_2d_set",
+          "readOnly": true,
+          "description": "Fussabdruck des Geschosses nach Aussenmass, aus der Huelle des Autorensystems. Neu in 4.0.1."
+        }
       }
     },
 
@@ -371,6 +395,11 @@
         "volume_reported_m3": {
           "type": "number", "minimum": 0,
           "description": "Vom Autorensystem gemeldetes Raumvolumen [m3]. NUR Plausibilitaetsvergleich, NIEMALS Rechenquelle — ein raumbegrenzendes Toposolid verfaelscht diesen Wert still (im Testmodell -2,9 Prozent ueber 12 Raeume)."
+        },
+        "footprint_structural": {
+          "$ref": "#/definitions/polygon_2d_set",
+          "readOnly": true,
+          "description": "Rohbau-Innenkontur des Raums auf OKRD0 (z_m). Grundlage fuer Polygon und Nettogrundflaeche in Generatoren; den Putzabzug rechnet der Generator. Neu in 4.0.1."
         }
       }
     },
@@ -544,12 +573,85 @@
       }
     },
 
+    "ring_3d": {
+      "type": "array",
+      "minItems": 3,
+      "description": "Geschlossener Ringzug im Raum, erster Punkt wird NICHT wiederholt. Koordinaten [x, y, z] in Metern. Neu in 4.0.1.",
+      "items": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } }
+    },
+
+    "ring_2d": {
+      "type": "array",
+      "minItems": 3,
+      "description": "Geschlossener Ringzug in der Ebene, erster Punkt wird NICHT wiederholt. Koordinaten [x, y] in Metern. Neu in 4.0.1.",
+      "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } }
+    },
+
+    "polygon_3d_set": {
+      "type": "object",
+      "readOnly": true,
+      "description": "Ebene Flaeche im Raum als Menge von Polygonen. Koordinatensystem 'project' (Revit-intern, ohne Transformation, Meter, 4 Nachkommastellen; die Nordrichtung steht nur in meta.true_north_offset_deg). Umlaufsinn: Die Newell-Normale des aeusseren Rings zeigt aus space_a heraus, Loecher laufen gegenlaeufig. Mehrere polygons sind TEILE derselben Flaeche mit gleicher Normale. Neu in 4.0.1.",
+      "required": ["coordinate_system", "polygons"],
+      "properties": {
+        "coordinate_system": { "const": "project" },
+        "polygons": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["outer"],
+            "properties": {
+              "outer": { "$ref": "#/definitions/ring_3d" },
+              "holes": { "type": "array", "items": { "$ref": "#/definitions/ring_3d" } }
+            }
+          }
+        },
+        "normal": {
+          "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" },
+          "description": "Einheitsnormale (Newell) des ersten aeusseren Rings, nur zur Pruefung"
+        }
+      }
+    },
+
+    "polygon_2d_set": {
+      "type": "object",
+      "readOnly": true,
+      "description": "Ebene Flaeche in einer Horizontalebene bei z_m, Koordinaten x/y wie coordinate_system 'project' in polygon_3d_set. Neu in 4.0.1.",
+      "required": ["z_m", "polygons"],
+      "properties": {
+        "z_m": { "type": "number" },
+        "polygons": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["outer"],
+            "properties": {
+              "outer": { "$ref": "#/definitions/ring_2d" },
+              "holes": { "type": "array", "items": { "$ref": "#/definitions/ring_2d" } }
+            }
+          }
+        }
+      }
+    },
+
+    "source_ref": {
+      "type": "object",
+      "readOnly": true,
+      "description": "Verweis auf ein Quell-Bauteil im Autorensystem. Neu in 4.0.1.",
+      "required": ["source_id", "source_kind"],
+      "properties": {
+        "source_id":   { "type": "string" },
+        "source_kind": { "type": "string", "enum": ["revit_element_id", "revit_unique_id", "ifc_guid"] }
+      }
+    },
+
     "boundary": {
       "type": "object",
       "description": "Angrenzung: die Beziehung zwischen einem Raum und einem Bauteil, analog IfcRelSpaceBoundary 2nd Level (Handoff E1). Wird in Dynamo berechnet und lebt HIER — IFC-SpaceBoundaries sind Best-Effort-Beigabe und niemals Rechengrundlage. Splits erfolgen bei Raumwechsel auf der Gegenseite, bei Wechsel der Angrenzungsart (PFLICHT — Hanglage, teilueberdeckendes Nachbargebaeude) und optional bei Materialwechsel.",
       "required": ["id", "element_group_ref", "space_a", "adjacency_type"],
       "properties": {
-        "id": { "type": "string" },
+        "id": { "type": "string", "description": "Kein stabiler Schluessel ueber Re-Exporte; dafuer der Schluessel aus source_element.source_id, dem (ungeordneten) Raumpaar und section_key." },
         "element_group_ref": {
           "type": "string",
           "description": "element_groups[].id — die Boundary ist das Kind, die Gruppe der Elternteil"
@@ -599,7 +701,28 @@
           "description": "Neigung [Grad] gegen die Horizontale. 90 = senkrechte Wand, 0 = Dach horizontal nach oben, 180 = Bodenplatte."
         },
 
-        "geometry": { "$ref": "#/definitions/boundary_geometry" },
+        "geometry": {
+          "$ref": "#/definitions/boundary_geometry",
+          "description": "2D-Geometrie in der Bauteilebene. Fuer 3D-Generatoren gilt geometry_3d."
+        },
+
+        "geometry_3d": {
+          "$ref": "#/definitions/polygon_3d_set",
+          "readOnly": true,
+          "description": "Grenzflaeche in Projektkoordinaten nach Massbezug (siehe measurement_reference), BRUTTO: Oeffnungen sind nicht abgezogen. Die Newell-Normale des aeusseren Rings zeigt aus space_a heraus. Gilt fuer den Massbezug nach DIN 18599-1 Abschnitt 8, nicht fuer die Heizlast. Neu in 4.0.1."
+        },
+
+        "source_element": {
+          "$ref": "#/definitions/source_ref",
+          "readOnly": true,
+          "description": "Quell-Bauteil der Grenze (Wand, Decke, Bodenplatte, Dach). Wand per ifc_guid, sonst per ElementId. Neu in 4.0.1."
+        },
+
+        "section_key": {
+          "type": "string",
+          "readOnly": true,
+          "description": "Geometrisch definierter Abschnitt innerhalb von (Bauteil, Raumpaar), keine Ordinalzahl: die Angrenzungsklasse (exterior, ground, room, unheated ...). Gibt es danach noch mehrere Abschnitte (Hanglage mit Stufen, Wand mit Luecke), folgt '@<Lage>': Startmass entlang des Bauteils bzw. Unterkante z, auf 0,1 m gerundet. Teil des stabilen Schluessels je Grenze. Neu in 4.0.1."
+        },
 
         "ground": {
           "type": "object",
@@ -719,6 +842,22 @@
         },
 
         "shading": { "$ref": "#/definitions/shading" },
+
+        "ifc_guid": {
+          "type": "string",
+          "readOnly": true,
+          "description": "IFC-GlobalId der Oeffnung. Neu in 4.0.1."
+        },
+        "sill_height_m": {
+          "type": "number",
+          "readOnly": true,
+          "description": "Bruestungshoehe ab OKFF0 des Geschosses [m], auch negativ. Fehlt bei Dachfenstern. Neu in 4.0.1."
+        },
+        "geometry_3d": {
+          "$ref": "#/definitions/polygon_3d_set",
+          "readOnly": true,
+          "description": "Oeffnungspolygon in der Ebene der Grenze, Projektkoordinaten. Neu in 4.0.1."
+        },
 
         "geg_reference_row": {
           "type": "string",

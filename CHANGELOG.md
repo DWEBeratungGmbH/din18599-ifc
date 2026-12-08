@@ -7,6 +7,64 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ---
 
+## [4.0.1] - 2026-12-08 - Geometrie im Sidecar (additiv)
+
+Sidecar-Schema **4.0.1** (`schema_info.version`, Muster `^4\.0\.\d+$` unverändert).
+Rein additiv: alle neuen Felder sind optional, bestehende Sidecars und Beispiele
+bleiben gültig. **Keine Migration nötig.** Grundlage: E7 = O5, der Sidecar ist die
+Wahrheit, auch für die Geometrie. Zweck: Die EVEBI-Übergabe-XML lässt sich allein
+aus dem Sidecar erzeugen, ohne Zugriff auf das Autorensystem.
+
+### Added
+
+Alle Felder `readOnly` an **jeder** Fundstelle, auch an der Property neben einem
+`$ref` (`scripts/build-paths.py` liest `readOnly` nur an der Property). Die Felder
+kommen aus dem Autorensystem und werden beim Export neu berechnet.
+
+- **`boundaries[].geometry_3d`** (`polygon_3d_set`) — Grenzfläche nach Maßbezug
+  (DIN 18599-1 Abschnitt 8), **brutto**, Koordinatensystem `project` (Meter, 4
+  Nachkommastellen). Die Newell-Normale des äußeren Rings zeigt aus `space_a`
+  heraus, Löcher laufen gegenläufig. Gilt nicht für die Heizlast.
+- **`boundaries[].source_element`** (`source_ref`) — Quell-Bauteil der Grenze.
+- **`boundaries[].section_key`** — geometrisch definierter Abschnitt innerhalb von
+  (Bauteil, Raumpaar). Zusammen mit `source_element.source_id` und dem
+  **ungeordneten** Raumpaar bildet er den stabilen Schlüssel je Grenze.
+- **`boundaries[].openings[].ifc_guid`**, **`.sill_height_m`**, **`.geometry_3d`**.
+  Die vorhandenen Felder `width_m`, `height_m`, `area_m2`, `opening_type` bleiben
+  unverändert und **ohne** `readOnly`.
+- **`storeys[].levels`** — `structural_floor_m` (OKRD0), `finished_floor_m` (OKFF0),
+  `structural_ceiling_bottom_m` (UKRD), `structural_ceiling_top_m` (OKRD); nur am
+  untersten Geschoss `structural_floor_bottom_m`, nur am obersten
+  `finished_floor_above_m`. Kein Wert steht doppelt.
+- **`storeys[].footprint_outer`** (`polygon_2d_set`) — Fußabdruck nach Außenmaß.
+- **`rooms[].footprint_structural`** (`polygon_2d_set`) — Rohbau-Innenkontur auf OKRD0.
+- **`building.terrain_elevation_m`** — Geländeoberkante in Projekt-z.
+- Definitionen `ring_3d`, `ring_2d`, `polygon_3d_set`, `polygon_2d_set`, `source_ref`.
+- **Validator** (`tools/dwe_validate.py`, Regelsatz 0.2.0, alle Regeln nur Warnung):
+  `GEOMETRY_AREA_MISMATCH`, `GEOMETRY_NOT_PLANAR`, `GEOMETRY_NORMAL_MISMATCH`,
+  `GEOMETRY_TILT_MISMATCH`, `OPENING_OUTSIDE_BOUNDARY`, `LEVELS_ORDER`,
+  `SOURCE_KEY_DUPLICATE`. Je Regel ein Gut- und ein Schlecht-Fall in
+  `tools/test_dwe_validate.py`.
+- **Golden** `examples/v4.0/quaderhaus-geometrie.json` (synthetisch, KG + EG,
+  Gelände-Split, ein Fenster), erzeugt von `scripts/build-example-quaderhaus.py`.
+- `schema/v4.0/paths.json` neu erzeugt (4.0.1, 62 neue Pfade, alle `readonly: true`).
+
+### Changed (nur Beschreibungstexte)
+
+- `storeys[].elevation_m`: „Höhe der Bezugsebene aus dem Autorensystem. Die Niveaus
+  stehen in `levels`.“ (vorher: „OK Rohdecke“, was der Bestand nicht hielt).
+- `boundaries[].geometry`: Hinweis, dass für 3D-Generatoren `geometry_3d` gilt.
+- `boundaries[].id`: kein stabiler Schlüssel über Re-Exporte, dafür der Schlüssel aus
+  Bauteil, Raumpaar und `section_key`.
+
+### Notes
+
+- `docs/DWE_CONTAINER.md` §2 und §6: Belege aus der Revit-Testphase (Juli) korrigiert.
+- Konsumenten: DWEapp muss gebündelte Kopien (`sidecar.schema.v4.json`,
+  `paths.v4.json`) und Typen nachziehen, sonst scheitert `schema:check`.
+
+---
+
 ## [Unreleased] - Schema v4.0 (.dwe-Container)
 
 ### Fixed

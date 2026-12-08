@@ -48,7 +48,14 @@ TOLERANZ_VE = 0.10             # 10 Prozent beheiztes Volumen
 TOLERANZ_NGF = 0.15            # 15 Prozent Nettogrundflaeche
 TOLERANZ_VOLUMEN_MELDUNG = 0.01  # ab 1 Prozent Abweichung Toposolid-Verdacht
 
-RULESET_VERSION = "0.1.0"
+# --- Toleranzen der 3D-Geometriepruefung (Paket B, Schema 4.0.1) ---------------
+TOL_FLAECHE_REL = 0.01         # 1 Prozent ...
+TOL_FLAECHE_ABS_M2 = 0.05      # ... oder 0,05 m2, das Groessere
+TOL_EBENE_M = 0.005            # 5 mm Abstand zur Ebene
+TOL_WINKEL_GRAD = 1.0          # 1 Grad (Normale, Azimut, Neigung)
+TOL_NIVEAU_M = 0.001           # 1 mm bei den Geschossniveaus
+
+RULESET_VERSION = "0.2.0"
 
 
 @dataclass
@@ -465,6 +472,281 @@ def pruefe_geometrie(sidecar: dict, kataloge: dict, erg: Ergebnis) -> None:
                       blocks_level="geometry_ok", json_pointer="/input/openings_index")
 
 
+# --- Stufe 3b: 3D-Geometrie (Schema 4.0.1) -------------------------------------
+#
+# Alle Regeln sind WARNUNGEN und blockieren keine Stufe: Ein Sidecar ohne
+# Geometrie bleibt gueltig, und die Felder sind optional. Die Regeln pruefen nur,
+# was da ist. Geprueft wird der Massbezug nach DIN 18599-1 Abschnitt 8 — nicht die
+# Heizlast, nicht die raumseitigen IFC-Grenzen (Spec Paket B Abschnitt 1).
+
+def _sub(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def _dot(a, b) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _betrag(a) -> float:
+    return math.sqrt(_dot(a, a))
+
+
+def _newell(ring: list) -> tuple:
+    """Newell-Vektor eines Rings (Betrag = doppelte Flaeche, Richtung = Normale)."""
+    nx = ny = nz = 0.0
+    n = len(ring)
+    for i in range(n):
+        x1, y1, z1 = ring[i]
+        x2, y2, z2 = ring[(i + 1) % n]
+        nx += (y1 - y2) * (z1 + z2)
+        ny += (z1 - z2) * (x1 + x2)
+        nz += (x1 - x2) * (y1 + y2)
+    return (nx, ny, nz)
+
+
+def _einheit(v):
+    b = _betrag(v)
+    return None if b < 1e-12 else (v[0] / b, v[1] / b, v[2] / b)
+
+
+def _winkel_grad(a, b) -> float:
+    c = max(-1.0, min(1.0, _dot(a, b)))
+    return math.degrees(math.acos(c))
+
+
+def _flaeche_3d(polygone: list) -> float:
+    """Flaeche der Polygonmenge: aeussere Ringe minus Loecher [m2]."""
+    summe = 0.0
+    for poly in polygone:
+        summe += _betrag(_newell(poly["outer"])) / 2.0
+        for loch in poly.get("holes", []):
+            summe -= _betrag(_newell(loch)) / 2.0
+    return summe
+
+
+def _alle_punkte(polygone: list):
+    for poly in polygone:
+        yield from poly["outer"]
+        for loch in poly.get("holes", []):
+            yield from loch
+
+
+def _ebene_von(geo: dict):
+    """(Normale, Aufpunkt) der Polygonmenge. Normale aus `normal`, sonst Newell."""
+    polys = geo["polygons"]
+    ring = polys[0]["outer"]
+    n = _einheit(tuple(geo["normal"])) if geo.get("normal") else None
+    if n is None:
+        n = _einheit(_newell(ring))
+    return n, tuple(ring[0])
+
+
+def _punkt_in_ring_2d(pt, ring) -> bool:
+    """Gerade-Ungerade-Regel in 2D."""
+    x, y = pt
+    innen = False
+    n = len(ring)
+    for i in range(n):
+        x1, y1 = ring[i]
+        x2, y2 = ring[(i + 1) % n]
+        if (y1 > y) != (y2 > y):
+            if x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                innen = not innen
+    return innen
+
+
+def _abstand_zur_kante_2d(pt, ring) -> float:
+    best = float("inf")
+    n = len(ring)
+    for i in range(n):
+        ax, ay = ring[i]
+        bx, by = ring[(i + 1) % n]
+        dx, dy = bx - ax, by - ay
+        l2 = dx * dx + dy * dy
+        t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((pt[0] - ax) * dx + (pt[1] - ay) * dy) / l2))
+        best = min(best, math.hypot(pt[0] - (ax + t * dx), pt[1] - (ay + t * dy)))
+    return best
+
+
+def _ebenen_basis(n):
+    """Zwei Einheitsvektoren u, v, die mit n ein Rechtssystem bilden."""
+    hilfe = (1.0, 0.0, 0.0) if abs(n[0]) < 0.9 else (0.0, 1.0, 0.0)
+    u = _einheit((n[1] * hilfe[2] - n[2] * hilfe[1],
+                  n[2] * hilfe[0] - n[0] * hilfe[2],
+                  n[0] * hilfe[1] - n[1] * hilfe[0]))
+    v = (n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0])
+    return u, v
+
+
+def _raum_schluessel(raum_id, raeume: dict) -> str:
+    """Stabiler Raumschluessel nach Spec 3.5: dwe_uid, dann ifc_guid, dann id."""
+    raum = raeume.get(raum_id, {})
+    return "room:" + (raum.get("dwe_uid") or raum.get("ifc_guid") or str(raum_id))
+
+
+def pruefe_geometrie_3d(sidecar: dict, erg: Ergebnis) -> None:
+    eingabe = sidecar.get("input", {})
+    grenzen = eingabe.get("boundaries", [])
+    raeume = {r["id"]: r for r in eingabe.get("rooms", [])}
+    versatz = sidecar.get("meta", {}).get("true_north_offset_deg") or 0.0
+
+    schluessel_zaehler: dict[tuple, list[str]] = {}
+
+    for i, grenze in enumerate(grenzen):
+        zeiger = f"/input/boundaries/{i}"
+        bid = grenze.get("id", f"#{i}")
+        geo = grenze.get("geometry_3d")
+
+        # Stabiler Schluessel je Grenze (Spec 3.5): Bauteil, UNGEORDNETES
+        # Raumpaar, Abschnitt. Eine Decke unter zwei Raeumen ist kein Duplikat,
+        # weil das Raumpaar verschieden ist; space_a/space_b duerfen nicht
+        # mitkippen, wenn sich der Heizstatus aendert.
+        quelle = (grenze.get("source_element") or {}).get("source_id")
+        if quelle:
+            a = _raum_schluessel(grenze.get("space_a"), raeume)
+            b = (_raum_schluessel(grenze["space_b"], raeume)
+                 if grenze.get("space_b") else "adjacency:" + str(grenze.get("adjacency_type")))
+            schluessel = (quelle, tuple(sorted((a, b))), grenze.get("section_key", ""))
+            schluessel_zaehler.setdefault(schluessel, []).append(bid)
+
+        if not geo:
+            continue
+        polys = geo["polygons"]
+        normale, aufpunkt = _ebene_von(geo)
+        if normale is None:
+            erg.melde("GEOMETRY_NORMAL_MISMATCH", "warning",
+                      f"{bid}: geometry_3d ist entartet (Flaeche null, keine Normale)",
+                      json_pointer=zeiger + "/geometry_3d")
+            continue
+
+        # Ebenheit: alle Punkte (auch Loecher) in der Ebene von `normal`.
+        worst = max(abs(_dot(_sub(p, aufpunkt), normale)) for p in _alle_punkte(polys))
+        if worst > TOL_EBENE_M:
+            erg.melde("GEOMETRY_NOT_PLANAR", "warning",
+                      f"{bid}: Ringpunkte weichen bis {worst * 1000:.1f} mm von der "
+                      f"Ebene ab (Toleranz {TOL_EBENE_M * 1000:.0f} mm)",
+                      json_pointer=zeiger + "/geometry_3d")
+
+        # Normale: Newell gegen deklarierte `normal`, bei Waenden der Azimut
+        # gegen orientation (geografisch: Projektazimut + true_north_offset).
+        newell = _einheit(_newell(polys[0]["outer"]))
+        if newell is not None and geo.get("normal"):
+            abw = _winkel_grad(newell, normale)
+            if abw > TOL_WINKEL_GRAD:
+                erg.melde("GEOMETRY_NORMAL_MISMATCH", "warning",
+                          f"{bid}: Newell-Normale weicht um {abw:.1f} Grad von "
+                          f"`normal` ab (Umlaufsinn oder Ringreihenfolge pruefen)",
+                          json_pointer=zeiger + "/geometry_3d")
+        ref = newell if newell is not None else normale
+        neigung = math.degrees(math.acos(max(-1.0, min(1.0, ref[2]))))
+        soll_tilt = grenze.get("tilt")
+        wand = abs(neigung - 90.0) <= TOL_WINKEL_GRAD
+        if wand and grenze.get("orientation") is not None:
+            azimut = (math.degrees(math.atan2(ref[0], ref[1])) + versatz) % 360.0
+            diff = abs((azimut - grenze["orientation"] + 180.0) % 360.0 - 180.0)
+            if diff > TOL_WINKEL_GRAD:
+                erg.melde("GEOMETRY_NORMAL_MISMATCH", "warning",
+                          f"{bid}: Azimut aus der Normale {azimut:.1f} Grad, "
+                          f"orientation {grenze['orientation']:.1f} Grad",
+                          json_pointer=zeiger + "/geometry_3d")
+        if soll_tilt is not None and abs(neigung - soll_tilt) > TOL_WINKEL_GRAD:
+            erg.melde("GEOMETRY_TILT_MISMATCH", "warning",
+                      f"{bid}: Neigung aus der Normale {neigung:.1f} Grad, "
+                      f"tilt {soll_tilt:.1f} Grad",
+                      json_pointer=zeiger + "/geometry_3d")
+
+        # Oeffnungen: Flaeche und Lage. Die Ringe sind BRUTTO, die Oeffnungen
+        # werden erst im Vergleich mit area_18599 abgezogen (B-D6).
+        summe_oeffnungen = 0.0
+        u, v = _ebenen_basis(normale)
+
+        def in_2d(p):
+            d = _sub(p, aufpunkt)
+            return (_dot(d, u), _dot(d, v))
+
+        aeussere = [[in_2d(p) for p in poly["outer"]] for poly in polys]
+        for o in grenze.get("openings", []):
+            if o.get("area_m2") is not None:
+                summe_oeffnungen += o["area_m2"]
+            elif o.get("width_m") is not None and o.get("height_m") is not None:
+                summe_oeffnungen += o["width_m"] * o["height_m"] * o.get("count", 1)
+            elif o.get("geometry_3d"):
+                summe_oeffnungen += _flaeche_3d(o["geometry_3d"]["polygons"])
+
+            og = o.get("geometry_3d")
+            if not og:
+                continue
+            grund = None
+            for p in _alle_punkte(og["polygons"]):
+                if abs(_dot(_sub(p, aufpunkt), normale)) > TOL_EBENE_M:
+                    grund = "liegt nicht in der Ebene der Grenze"
+                    break
+                p2 = in_2d(p)
+                if not any(_punkt_in_ring_2d(p2, r) or _abstand_zur_kante_2d(p2, r) <= TOL_EBENE_M
+                           for r in aeussere):
+                    grund = "liegt ausserhalb des aeusseren Rings der Grenze"
+                    break
+            if grund:
+                erg.melde("OPENING_OUTSIDE_BOUNDARY", "warning",
+                          f"{bid}/{o.get('id', '?')}: Oeffnungspolygon {grund}",
+                          json_pointer=zeiger + "/openings")
+
+        # Flaechenabgleich: brutto minus Oeffnungen gegen area_18599.
+        soll = grenze.get("area_18599")
+        if soll is not None:
+            netto = _flaeche_3d(polys) - summe_oeffnungen
+            toleranz = max(TOL_FLAECHE_REL * soll, TOL_FLAECHE_ABS_M2)
+            if abs(netto - soll) > toleranz:
+                erg.melde("GEOMETRY_AREA_MISMATCH", "warning",
+                          f"{bid}: Flaeche aus geometry_3d abzueglich Oeffnungen "
+                          f"{netto:.3f} m2, area_18599 {soll:.3f} m2 "
+                          f"(Toleranz {toleranz:.3f} m2)",
+                          json_pointer=zeiger)
+
+    for (quelle, paar, abschnitt), ids in schluessel_zaehler.items():
+        if len(ids) > 1:
+            erg.melde("SOURCE_KEY_DUPLICATE", "warning",
+                      f"Schluessel (Bauteil {quelle}, Raumpaar, Abschnitt "
+                      f"'{abschnitt}') kommt in {len(ids)} Grenzen vor: "
+                      f"{', '.join(ids[:5])}",
+                      json_pointer="/input/boundaries")
+
+    # Geschossniveaus: Reihenfolge je Geschoss und ueber die Geschosse.
+    mit_niveaus = [(s, s["levels"]) for s in eingabe.get("storeys", []) if s.get("levels")]
+    for s, lv in mit_niveaus:
+        sid = s.get("id", "?")
+        reihe = [("structural_floor_m", "finished_floor_m", False),
+                 ("finished_floor_m", "structural_ceiling_bottom_m", True),
+                 ("structural_ceiling_bottom_m", "structural_ceiling_top_m", False)]
+        for klein, gross, streng in reihe:
+            if klein in lv and gross in lv:
+                diff = lv[klein] - lv[gross]
+                # '<=' verletzt, wenn klein mehr als die Toleranz ueber gross liegt;
+                # '<' verletzt auch bei Gleichheit innerhalb der Toleranz.
+                if (diff > -TOL_NIVEAU_M) if streng else (diff > TOL_NIVEAU_M):
+                    erg.melde("LEVELS_ORDER", "warning",
+                              f"{sid}: {klein} ({lv[klein]}) muss "
+                              f"{'unter' if streng else 'bei oder unter'} {gross} ({lv[gross]}) liegen",
+                              json_pointer="/input/storeys")
+        if "structural_floor_bottom_m" in lv and "structural_floor_m" in lv:
+            if lv["structural_floor_bottom_m"] - lv["structural_floor_m"] > TOL_NIVEAU_M:
+                erg.melde("LEVELS_ORDER", "warning",
+                          f"{sid}: structural_floor_bottom_m liegt ueber structural_floor_m",
+                          json_pointer="/input/storeys")
+    # Ueber die Geschosse aufsteigend: Rohbaufussboden des naechsten Geschosses
+    # nicht unter der Rohdeckenoberkante des darunterliegenden (keine Ueberlappung).
+    nach_hoehe = sorted((lv for _, lv in mit_niveaus if "structural_floor_m" in lv),
+                        key=lambda lv: lv["structural_floor_m"])
+    for unten, oben in zip(nach_hoehe, nach_hoehe[1:]):
+        if "structural_ceiling_top_m" in unten and \
+                oben["structural_floor_m"] - unten["structural_ceiling_top_m"] < -TOL_NIVEAU_M:
+            erg.melde("LEVELS_ORDER", "warning",
+                      f"Geschosse ueberlappen: structural_floor_m {oben['structural_floor_m']} "
+                      f"liegt unter structural_ceiling_top_m {unten['structural_ceiling_top_m']} "
+                      f"des darunterliegenden Geschosses",
+                      json_pointer="/input/storeys")
+
+
 # --- Stufe 4: balanced -------------------------------------------------------
 
 def pruefe_bilanz(sidecar: dict, erg: Ergebnis) -> None:
@@ -579,6 +861,7 @@ def validiere(sidecar: dict, kataloge: dict) -> Ergebnis:
 
     pruefe_fachdaten(sidecar, kataloge, erg)
     pruefe_geometrie(sidecar, kataloge, erg)
+    pruefe_geometrie_3d(sidecar, erg)
     pruefe_bilanz(sidecar, erg)
     pruefe_rechenbarkeit(sidecar, kataloge, erg)
 

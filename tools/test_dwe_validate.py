@@ -25,6 +25,13 @@ from dwe_validate import lade_kataloge, validiere  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 BEISPIEL = REPO / "examples" / "v4.0" / "beispiel1" / "energy.din18599.json"
+QUADERHAUS = REPO / "examples" / "v4.0" / "quaderhaus-geometrie.json"
+
+GEOMETRIE_CODES = [
+    "GEOMETRY_AREA_MISMATCH", "GEOMETRY_NOT_PLANAR", "GEOMETRY_NORMAL_MISMATCH",
+    "GEOMETRY_TILT_MISMATCH", "OPENING_OUTSIDE_BOUNDARY", "LEVELS_ORDER",
+    "SOURCE_KEY_DUPLICATE",
+]
 
 
 def _grenze(**kwargs) -> dict:
@@ -226,6 +233,154 @@ def pruefe_fingerprint_grenzfaelle() -> list[tuple[str, bool]]:
     return ergebnisse
 
 
+def pruefe_geometrie_3d_faelle(golden: dict, kataloge: dict) -> list[tuple[str, bool]]:
+    """Gut- und Schlecht-Faelle der 3D-Geometrieregeln (Schema 4.0.1, Spec 5).
+
+    Jede Regel bekommt einen Fall, der anschlagen MUSS, und einen, der knapp
+    INNERHALB der Toleranz liegt und NICHT anschlagen darf. Basis ist der
+    Golden (Quaderhaus), der selbst frei von diesen Codes sein muss.
+    """
+    def codes(doc: dict) -> set:
+        return {b.code for b in validiere(doc, kataloge).befunde}
+
+    def grenze(doc: dict, gid: str) -> dict:
+        return next(b for b in doc["input"]["boundaries"] if b["id"] == gid)
+
+    def geschoss(doc: dict, sid: str) -> dict:
+        return next(x for x in doc["input"]["storeys"] if x["id"] == sid)
+
+    ergebnisse: list[tuple[str, bool]] = []
+
+    def fall(name: str, doc: dict, code: str, soll_treffer: bool) -> None:
+        ergebnisse.append((f"{code}: {name}", (code in codes(doc)) == soll_treffer))
+
+    sauber = codes(golden)
+    ergebnisse.append(("Golden frei von Geometrie-Codes",
+                       not (sauber & set(GEOMETRIE_CODES))))
+
+    # --- GEOMETRY_AREA_MISMATCH: Toleranz 1 % bzw. 0,05 m2 (das Groessere) ---
+    code = "GEOMETRY_AREA_MISMATCH"
+    d = copy.deepcopy(golden); grenze(d, "B-EG-S-01")["area_18599"] += 0.10   # 0,8 %
+    fall("0,8 % Abweichung liegt in der Toleranz", d, code, False)
+    d = copy.deepcopy(golden); grenze(d, "B-EG-S-01")["area_18599"] += 0.30   # 2,5 %
+    fall("2,5 % Abweichung schlaegt an", d, code, True)
+    # Oeffnung nicht abgezogen: brutto statt netto in area_18599
+    d = copy.deepcopy(golden); grenze(d, "B-EG-S-01")["area_18599"] = 13.75
+    fall("Oeffnungsflaeche nicht abgezogen", d, code, True)
+
+    # --- GEOMETRY_NOT_PLANAR: 5 mm ---
+    code = "GEOMETRY_NOT_PLANAR"
+    d = copy.deepcopy(golden)
+    grenze(d, "B-EG-S-02")["geometry_3d"]["polygons"][0]["outer"][2][1] += 0.004
+    fall("4 mm aus der Ebene liegt in der Toleranz", d, code, False)
+    d = copy.deepcopy(golden)
+    grenze(d, "B-EG-S-02")["geometry_3d"]["polygons"][0]["outer"][2][1] += 0.020
+    fall("20 mm aus der Ebene schlaegt an", d, code, True)
+
+    # --- GEOMETRY_NORMAL_MISMATCH: 1 Grad; Azimut bei Waenden ---
+    code = "GEOMETRY_NORMAL_MISMATCH"
+    d = copy.deepcopy(golden)
+    grenze(d, "B-EG-S-02")["geometry_3d"]["polygons"][0]["outer"].reverse()
+    fall("umgekehrter Umlaufsinn (Normale zeigt in space_a hinein)", d, code, True)
+    d = copy.deepcopy(golden); grenze(d, "B-EG-S-02")["orientation"] = 180.5
+    fall("Azimut 0,5 Grad daneben liegt in der Toleranz", d, code, False)
+    d = copy.deepcopy(golden); grenze(d, "B-EG-S-02")["orientation"] = 90.0
+    fall("Azimut 90 Grad daneben schlaegt an", d, code, True)
+    d = copy.deepcopy(golden); d["meta"]["true_north_offset_deg"] = 35.0
+    fall("Nordversatz ohne angepasste orientation schlaegt an", d, code, True)
+    # Gegenprobe: mit passend verschobenen orientation-Werten ist der Versatz gueltig
+    d = copy.deepcopy(golden); d["meta"]["true_north_offset_deg"] = 35.0
+    for b in d["input"]["boundaries"]:
+        if b.get("tilt") == 90.0 and b.get("orientation") is not None:
+            b["orientation"] = (b["orientation"] + 35.0) % 360.0
+    fall("Nordversatz mit passender orientation ist gueltig", d, code, False)
+
+    # --- GEOMETRY_TILT_MISMATCH: 1 Grad ---
+    code = "GEOMETRY_TILT_MISMATCH"
+    d = copy.deepcopy(golden); grenze(d, "B-DA-01")["tilt"] = 0.5
+    fall("Neigung 0,5 Grad daneben liegt in der Toleranz", d, code, False)
+    d = copy.deepcopy(golden); grenze(d, "B-DA-01")["tilt"] = 10.0
+    fall("Dach mit tilt 10 statt 0 schlaegt an", d, code, True)
+
+    # --- OPENING_OUTSIDE_BOUNDARY: Ebene und aeusserer Ring, 5 mm ---
+    code = "OPENING_OUTSIDE_BOUNDARY"
+    def fenster(doc):
+        return grenze(doc, "B-EG-S-01")["openings"][0]["geometry_3d"]["polygons"][0]["outer"]
+    d = copy.deepcopy(golden)
+    for p in fenster(d):
+        p[0] = round(p[0] - 1.5, 4)             # buendig an der Wandkante x = 0
+    fall("Fenster buendig an der Wandkante", d, code, False)
+    d = copy.deepcopy(golden)
+    for p in fenster(d):
+        p[0] = round(p[0] - 1.503, 4)           # 3 mm ueber die Kante
+    fall("3 mm ueber der Wandkante liegt in der Toleranz", d, code, False)
+    d = copy.deepcopy(golden)
+    for p in fenster(d):
+        p[0] = round(p[0] + 4.0, 4)             # x 5,5 bis 7,0: neben der Wand
+    fall("Fenster neben dem Ring der Grenze", d, code, True)
+    d = copy.deepcopy(golden)
+    for p in fenster(d):
+        p[1] = 0.02                             # 20 mm vor der Wandebene
+    fall("Fenster 20 mm vor der Ebene", d, code, True)
+
+    # --- LEVELS_ORDER: 1 mm ---
+    code = "LEVELS_ORDER"
+    d = copy.deepcopy(golden)
+    lv = geschoss(d, "S-EG")["levels"]
+    lv["finished_floor_m"] = lv["structural_floor_m"]            # '<=' erlaubt Gleichheit
+    fall("OKRD0 gleich OKFF0 ist erlaubt", d, code, False)
+    d = copy.deepcopy(golden)
+    lv = geschoss(d, "S-EG")["levels"]
+    lv["finished_floor_m"] = lv["structural_ceiling_bottom_m"] - 0.002
+    fall("OKFF0 knapp unter UKRD ist erlaubt", d, code, False)
+    d = copy.deepcopy(golden)
+    lv = geschoss(d, "S-EG")["levels"]
+    lv["finished_floor_m"] = lv["structural_ceiling_bottom_m"]   # '<' verlangt echt kleiner
+    fall("OKFF0 gleich UKRD verletzt die strenge Ordnung", d, code, True)
+    d = copy.deepcopy(golden)
+    geschoss(d, "S-EG")["levels"]["structural_floor_m"] = 0.30   # ueber OKFF0
+    fall("OKRD0 ueber OKFF0", d, code, True)
+    d = copy.deepcopy(golden)
+    geschoss(d, "S-KG")["levels"]["structural_floor_bottom_m"] = -2.5  # ueber OKRD0
+    fall("UK Bodenplatte ueber OKRD0 des untersten Geschosses", d, code, True)
+    d = copy.deepcopy(golden)
+    geschoss(d, "S-EG")["levels"]["structural_floor_m"] = -0.30
+    geschoss(d, "S-EG")["levels"]["finished_floor_m"] = -0.25   # EG ragt ins KG-Deckenpaket
+    fall("Geschosse ueberlappen", d, code, True)
+
+    # --- SOURCE_KEY_DUPLICATE: (Bauteil, ungeordnetes Raumpaar, section_key) ---
+    code = "SOURCE_KEY_DUPLICATE"
+    quellen = [b["source_element"]["source_id"] for b in golden["input"]["boundaries"]
+               if b["id"] in ("B-DE-01", "B-DE-02")]
+    ergebnisse.append(("SOURCE_KEY_DUPLICATE: Golden enthaelt die Decke unter zwei Raeumen",
+                       len(set(quellen)) == 1 and len(quellen) == 2))
+    fall("eine Decke unter zwei Raeumen ist kein Duplikat", golden, code, False)
+    d = copy.deepcopy(golden)
+    kopie = copy.deepcopy(grenze(d, "B-DE-01")); kopie["id"] = "B-DE-01-DOPPELT"
+    d["input"]["boundaries"].append(kopie)
+    fall("echtes Duplikat (gleiches Bauteil, Raumpaar, Abschnitt)", d, code, True)
+    d = copy.deepcopy(golden)
+    kopie = copy.deepcopy(grenze(d, "B-DE-01")); kopie["id"] = "B-DE-01-GEDREHT"
+    kopie["space_a"], kopie["space_b"] = kopie["space_b"], kopie["space_a"]
+    d["input"]["boundaries"].append(kopie)
+    fall("Duplikat mit vertauschtem space_a/space_b (Raumpaar ungeordnet)", d, code, True)
+    d = copy.deepcopy(golden)
+    kopie = copy.deepcopy(grenze(d, "B-DE-01")); kopie["id"] = "B-DE-01-ABSCHNITT"
+    kopie["section_key"] = "room@0.0"
+    d["input"]["boundaries"].append(kopie)
+    fall("gleiches Bauteil und Raumpaar, anderer Abschnitt", d, code, False)
+    d = copy.deepcopy(golden)
+    b = grenze(d, "B-DE-01"); b["space_a"], b["space_b"] = b["space_b"], b["space_a"]
+    fall("Raumtausch allein aendert den Schluessel nicht", d, code, False)
+    # Bauteil ohne Gegenraum: statt des zweiten Raums zaehlt die Angrenzungsart
+    d = copy.deepcopy(golden)
+    kopie = copy.deepcopy(grenze(d, "B-KG-S-ERD")); kopie["id"] = "B-KG-S-ERD-DOPPELT"
+    d["input"]["boundaries"].append(kopie)
+    fall("Duplikat ohne Gegenraum (Angrenzungsart als Ersatz)", d, code, True)
+
+    return ergebnisse
+
+
 def main() -> int:
     if not BEISPIEL.exists():
         print(f"Referenz-Beispiel fehlt: {BEISPIEL}", file=sys.stderr)
@@ -279,7 +434,25 @@ def main() -> int:
         fehlgeschlagen += 0 if ok else 1
 
     print()
-    gesamt = len(faelle) + 3 + len(fp_faelle)
+    print("3D-Geometrie (Schema 4.0.1), Gut- und Schlecht-Faelle:")
+    if not QUADERHAUS.exists():
+        print(f"Golden fehlt: {QUADERHAUS}", file=sys.stderr)
+        print("Erst erzeugen: python3 scripts/build-example-quaderhaus.py", file=sys.stderr)
+        return 2
+    golden = json.loads(QUADERHAUS.read_text(encoding="utf-8"))
+    geo_faelle = pruefe_geometrie_3d_faelle(golden, kataloge)
+    for name, ok in geo_faelle:
+        print(f"  {name:100} {'PASS' if ok else 'FAIL'}")
+        fehlgeschlagen += 0 if ok else 1
+    # Ein Sidecar ohne Geometrie bleibt gueltig und frei von diesen Codes.
+    ohne = codes(basis) & set(GEOMETRIE_CODES)
+    ohne_ok = not ohne
+    print(f"  {'Sidecar ohne Geometrie loest keine Geometrie-Regel aus':100} "
+          f"{'PASS' if ohne_ok else 'FAIL'}")
+    fehlgeschlagen += 0 if ohne_ok else 1
+
+    print()
+    gesamt = len(faelle) + 3 + len(fp_faelle) + len(geo_faelle) + 1
     print(f"{gesamt - fehlgeschlagen}/{gesamt} Pruefungen bestanden")
     return 1 if fehlgeschlagen else 0
 
