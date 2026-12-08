@@ -1,7 +1,7 @@
 # DIN 18599 IFC Sidecar - Roadmap 2026
 
-**Stand:** 21. Juli 2026
-**Schema-Version:** v3.1 (ausgeliefert, eingefroren), v4.0 im Entwurf (.dwe-Container, Greenfield)
+**Stand:** 8. Dezember 2026
+**Schema-Version:** **v4.0 produktiv** (.dwe-Container, seit 23.07.2026; aktuell 4.0.1 mit additiven Geometriefeldern, keine Migration), v3.1 eingefroren
 **v3.2:** verworfen — siehe [CHANGELOG.md](CHANGELOG.md)
 **Projekt:** Open Source Standard für energetische Gebäudeakte
 
@@ -23,6 +23,7 @@
 
 ### 🟢 Seit dem 1. April erreicht
 
+- **Schema v4.0** (23.07.) und **4.0.1** (Dezember: Geometrie im Sidecar, additiv) ausgeliefert — siehe [CHANGELOG.md](CHANGELOG.md)
 - **Schema v2.2, v2.3, v3.0, v3.1** ausgeliefert — siehe [CHANGELOG.md](CHANGELOG.md)
 - **v3.0 Gebäudeakte-Release:** neue Sektionen `documents`, `funding`, `roadmap`, `sla_context`
 - **v3.1 Additiv:** `input.energy_certificate`, `input.targets`

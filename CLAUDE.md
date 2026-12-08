@@ -7,7 +7,7 @@
 
 - **Backend/API:** Python 3.12, FastAPI, SQLAlchemy, PostgreSQL
 - **Frontend/Viewer:** React 19, TypeScript, Vite, Three.js (3D/Web-IFC)
-- **Datenformat:** JSON Schema (Draft-07). Produktiv: v3.1. In Entwicklung: v4.0 als .dwe-Container (Greenfield, kein Diff auf v3.x)
+- **Datenformat:** JSON Schema (Draft-07). **Produktiv: v4.0** (.dwe-Container, seit 23.07.2026; aktuell 4.0.1, additiv um Geometriefelder). v3.1 eingefroren, nur als Altstand.
 - **Standards:** DIN 18599 (Energetische Bewertung von Gebäuden)
 
 ## Projektstruktur
@@ -61,10 +61,10 @@ tools/                  # CLI Validator (validate.py)
 ## Wichtige Dateien
 
 - **Container-Spezifikation v4.0:** [`docs/DWE_CONTAINER.md`](docs/DWE_CONTAINER.md) — Einstieg
-- **Schema v4.0 (in Entwicklung, Greenfield):** `schema/v4.0/sidecar.schema.json` + `manifest.schema.json` + `catalog-envelope.schema.json`
+- **Schema v4.0 (produktiv, aktuell 4.0.1):** `schema/v4.0/sidecar.schema.json` + `manifest.schema.json` + `catalog-envelope.schema.json`
 - **Kern-Kataloge:** `catalog/core/` (Struktur, öffentlich) · `catalog/values/` + `catalog-private/` (Normwerte, gitignored)
 - **Pfad-Whitelist:** `schema/v4.0/paths.json` (generiert, `readOnly`-Semantik aus dem Schema) — Konsumenten verriegeln damit ihre Dot-Path-Schreibpfade
-- **Referenz-Container:** `examples/v4.0/beispiel1/`
+- **Referenz-Container:** `examples/v4.0/beispiel1/` · Geometrie-Golden `examples/v4.0/quaderhaus-geometrie.json` (erzeugt von `scripts/build-example-quaderhaus.py`)
 - **Validator:** `tools/dwe_validate.py` (5 Stufen) · Tests `tools/test_dwe_validate.py`
 - **Schema v3.1 (produktiv eingefroren):** `schema/v3.1-complete.json`
 - **Schema v3.0 (Basis der DWEapp-TS-Typen — nicht entfernen):** `schema/v3.0-complete.json`
