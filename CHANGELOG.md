@@ -7,6 +7,46 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ---
 
+## [4.0.2] - 2026-12-11 - Eigentum je Pfad (`x-owner`, additiv)
+
+Sidecar-Schema **4.0.2** (`schema_info.version`, Muster `^4\.0\.\d+$` unverändert).
+Rein additiv: nur Anmerkungen im Schema, **keine** neuen Felder, **keine** Änderung an
+Typen, Pflichtfeldern oder Validierung. Bestehende Sidecars (4.0.0, 4.0.1) und
+Beispiele bleiben gültig, **keine Migration nötig**. Grundlage: Spec GA-M (DWEapp),
+Entscheidungen E2, E3, E11, E12 — der Standard legt fest, welches System welches Feld
+besitzt, damit Revit-Ingest, EVEBI-Import und Akte dieselbe Liste lesen.
+
+### Added
+
+- **`x-owner`** (Schlüsselwort ohne Validierungswirkung) mit den Werten `revit`
+  (Topologie und Geometrie), `evebi` (Aufbauten, Zuordnung, U-Werte, Anlagen),
+  `akte` (Stammdaten, Beratung, Dokumente, Förderung) und `berechnung` (Ergebnisse,
+  abgeleitete Kennwerte). Vererbt sich auf Unterpfade, bis ein Unterpfad es
+  überschreibt; Vorgabe an der Wurzel: `akte`. Steht an Property-Knoten, auch neben
+  einem `$ref`, **nie** an mehrfach referenzierten Definitionen (`shading`,
+  `adjacency_type`, `*_system`, `polygon_*`, `ring_*`).
+- **`paths.json`**: je Eintrag das Feld `owner` (704 Pfade, `readonly` und `kind`
+  unverändert) und der Top-Level-Hinweis `owner_hinweis`. Verteilung: 296 `akte`,
+  174 `revit`, 121 `evebi`, 113 `berechnung`.
+- **`tools/test_build_paths.py`** und **`tools/golden_revit_paths.txt`**: jeder Pfad
+  genau ein Eigentümer; Golden-Liste der `revit`-Pfade; je Revit-Objekt die Tabelle
+  der direkten Felder; ein neues Feld in einem Revit-Objekt lässt den Test rot werden.
+
+### Changed
+
+- **`scripts/build-paths.py`** liest `x-owner` auch als Geschwister eines `$ref`,
+  löst es pfadbasiert auf und bricht den Build ab, wenn ein Pfad zwei verschiedene
+  Eigentümer bekommt, ein Wert außerhalb der Menge steht oder `x-owner` an einer
+  mehrfach referenzierten Definition (auch transitiv) steht.
+
+### Dokumentation
+
+- `schema/MIGRATION_v4.0.1_to_v4.0.2.md`.
+- Konsumenten (DWEapp): gebündelte Kopien `sidecar.schema.v4.json` und `paths.v4.json`
+  neu ablegen; die CI klont den Herausgeber-`master` (Lockstep).
+
+---
+
 ## [4.0.1] - 2026-12-08 - Geometrie im Sidecar (additiv)
 
 Sidecar-Schema **4.0.1** (`schema_info.version`, Muster `^4\.0\.\d+$` unverändert).

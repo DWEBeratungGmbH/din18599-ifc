@@ -7,7 +7,7 @@
 
 - **Backend/API:** Python 3.12, FastAPI, SQLAlchemy, PostgreSQL
 - **Frontend/Viewer:** React 19, TypeScript, Vite, Three.js (3D/Web-IFC)
-- **Datenformat:** JSON Schema (Draft-07). **Produktiv: v4.0** (.dwe-Container, seit 23.07.2026; aktuell 4.0.1, additiv um Geometriefelder). v3.1 eingefroren, nur als Altstand.
+- **Datenformat:** JSON Schema (Draft-07). **Produktiv: v4.0** (.dwe-Container, seit 23.07.2026; aktuell 4.0.2: additiv, 4.0.1 Geometriefelder, 4.0.2 Eigentümer-Anmerkungen `x-owner`). v3.1 eingefroren, nur als Altstand.
 - **Standards:** DIN 18599 (Energetische Bewertung von Gebäuden)
 
 ## Projektstruktur
@@ -61,9 +61,9 @@ tools/                  # CLI Validator (validate.py)
 ## Wichtige Dateien
 
 - **Container-Spezifikation v4.0:** [`docs/DWE_CONTAINER.md`](docs/DWE_CONTAINER.md) — Einstieg
-- **Schema v4.0 (produktiv, aktuell 4.0.1):** `schema/v4.0/sidecar.schema.json` + `manifest.schema.json` + `catalog-envelope.schema.json`
+- **Schema v4.0 (produktiv, aktuell 4.0.2):** `schema/v4.0/sidecar.schema.json` + `manifest.schema.json` + `catalog-envelope.schema.json`
 - **Kern-Kataloge:** `catalog/core/` (Struktur, öffentlich) · `catalog/values/` + `catalog-private/` (Normwerte, gitignored)
-- **Pfad-Whitelist:** `schema/v4.0/paths.json` (generiert, `readOnly`-Semantik aus dem Schema) — Konsumenten verriegeln damit ihre Dot-Path-Schreibpfade
+- **Pfad-Whitelist:** `schema/v4.0/paths.json` (generiert, `readOnly`-Semantik und ab 4.0.2 `owner` aus `x-owner` im Schema) — Konsumenten verriegeln damit ihre Dot-Path-Schreibpfade und lesen den Eigentümer (`revit` | `evebi` | `akte` | `berechnung`). `x-owner` steht am Property-Knoten (auch neben `$ref`), nie an mehrfach referenzierten Definitionen; Golden-Liste der `revit`-Pfade: `tools/golden_revit_paths.txt`
 - **Referenz-Container:** `examples/v4.0/beispiel1/` · Geometrie-Golden `examples/v4.0/quaderhaus-geometrie.json` (erzeugt von `scripts/build-example-quaderhaus.py`)
 - **Validator:** `tools/dwe_validate.py` (5 Stufen) · Tests `tools/test_dwe_validate.py`
 - **Schema v3.1 (produktiv eingefroren):** `schema/v3.1-complete.json`
@@ -78,6 +78,7 @@ python3 scripts/build-room-types-catalog.py
 python3 scripts/build-example-beispiel1.py
 python3 scripts/build-paths.py                # Pfad-Whitelist (--check in der CI)
 python3 tools/test_dwe_validate.py            # Validator-Regeln
+python3 tools/test_build_paths.py             # Eigentümer (x-owner), Golden revit-Pfade
 python3 tools/test_u_value.py                 # U-Wert-Rechenkern
 bash scripts/check-catalog-values.sh --all    # Rechtsschutz: Verzeichnisse gesperrt
 python3 scripts/check-catalog-structure.py    # Rechtsschutz: keine Normwerte in core/
